@@ -454,6 +454,21 @@ check_cgo_toolchain() {
         return 0
     fi
 
+    # duckdb-go-bindings 的 windows-amd64 预编译静态库由 MSVC 编译（依赖 MSVC STL
+    # 与 UCRT），MinGW 的 gcc/g++ 无法链接，会在链接阶段报大量 undefined reference。
+    # 这是 Windows 原生后端的根本阻塞，先于编译器检查，避免用户白装工具链。
+    # 除非改用自编译的 MinGW DuckDB 静态库（duckdb_use_static_lib），否则直接拒绝。
+    case " ${GO_BUILD_TAGS:-} " in
+        *" duckdb_use_static_lib "*)
+            ;;
+        *)
+            log_error "Windows 原生构建后端会失败：duckdb-go-bindings 的 windows-amd64 预编译库是 MSVC ABI，MinGW 无法链接"
+            log_info "推荐改用 WSL2 或 Docker 运行后端（dev-frontend 在 Windows 上不受影响）"
+            log_info "若已自编译 MinGW 版 DuckDB，设置 GO_BUILD_TAGS=duckdb_use_static_lib 并配置 CGO_LDFLAGS 后重试"
+            return 1
+            ;;
+    esac
+
     local cc cxx
     cc="$(go env CC 2>/dev/null)"
     cxx="$(go env CXX 2>/dev/null)"
@@ -488,20 +503,6 @@ check_cgo_toolchain() {
         log_info "执行 go env -w CGO_ENABLED=1 后重试（或 export CGO_ENABLED=1）"
         return 1
     fi
-
-    # duckdb-go-bindings 的 windows-amd64 预编译静态库由 MSVC 编译（依赖 MSVC STL
-    # 与 UCRT），MinGW 的 gcc/g++ 无法链接，会在链接阶段报大量 undefined reference。
-    # 除非改用自编译的 MinGW DuckDB 静态库（duckdb_use_static_lib），否则直接拒绝。
-    case " ${GO_BUILD_TAGS:-} " in
-        *" duckdb_use_static_lib "*)
-            ;;
-        *)
-            log_error "Windows 原生构建后端会失败：duckdb-go-bindings 的 windows-amd64 预编译库是 MSVC ABI，MinGW 无法链接"
-            log_info "推荐改用 WSL2 或 Docker 运行后端（dev-frontend 在 Windows 上不受影响）"
-            log_info "若已自编译 MinGW 版 DuckDB，设置 GO_BUILD_TAGS=duckdb_use_static_lib 并配置 CGO_LDFLAGS 后重试"
-            return 1
-            ;;
-    esac
 
     return 0
 }
