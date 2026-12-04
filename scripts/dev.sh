@@ -446,6 +446,52 @@ enable_anydoc_build_tag() {
     fi
 }
 
+# Windows 原生开发时 CGO 是硬依赖：duckdb-go 与 sqlite-vec-go-bindings 都只有 cgo
+# 实现。Go 在找不到 C 编译器时会把 CGO_ENABLED 自动置 0，随后 go run 只会报
+# "build constraints exclude all Go files"，很难定位。这里提前给出可操作的提示。
+check_cgo_toolchain() {
+    if [ "$(go env GOOS 2>/dev/null)" != "windows" ]; then
+        return 0
+    fi
+
+    local cc cxx
+    cc="$(go env CC 2>/dev/null)"
+    cxx="$(go env CXX 2>/dev/null)"
+    cc="${cc:-gcc}"
+    cxx="${cxx:-g++}"
+
+    local missing=()
+    if ! command -v "$cc" &> /dev/null && ! [ -x "$cc" ]; then
+        missing+=("$cc")
+    fi
+    if ! command -v "$cxx" &> /dev/null && ! [ -x "$cxx" ]; then
+        missing+=("$cxx")
+    fi
+
+    if [ ${#missing[@]} -gt 0 ]; then
+        log_error "未找到 C/C++ 编译器（${missing[*]}），Windows 原生运行后端必须开启 CGO"
+        log_error "依赖的 duckdb-go / sqlite-vec-go-bindings 只有 cgo 实现，缺少编译器时会报："
+        log_error "  build constraints exclude all Go files"
+        log_info "安装 x86_64 MinGW-w64（二选一）："
+        log_info "  - w64devkit: 解压后把 bin 目录加入 PATH"
+        log_info "    https://github.com/skeeto/w64devkit/releases"
+        log_info "  - MSYS2: 在 MSYS2 终端执行 pacman -S --needed mingw-w64-x86_64-gcc"
+        log_info "    然后把 C:\\msys64\\mingw64\\bin 加入 PATH（不是 C:\\msys64\\usr\\bin）"
+        log_info "重开终端后验证: gcc --version && g++ --version && go env CGO_ENABLED"
+        return 1
+    fi
+
+    local cgo
+    cgo="$(go env CGO_ENABLED 2>/dev/null)"
+    if [ "$cgo" != "1" ]; then
+        log_error "CGO_ENABLED 当前为 ${cgo:-未设置}，Windows 原生运行后端必须为 1"
+        log_info "执行 go env -w CGO_ENABLED=1 后重试（或 export CGO_ENABLED=1）"
+        return 1
+    fi
+
+    return 0
+}
+
 # 启动后端应用（本地）
 start_app() {
     log_info "启动后端应用（本地开发模式）..."
@@ -518,6 +564,10 @@ start_app() {
     fi
 
     enable_anydoc_build_tag
+
+    if ! check_cgo_toolchain; then
+        return 1
+    fi
 
     # 检查是否安装了 Air（热重载工具）
     if command -v air &> /dev/null; then
