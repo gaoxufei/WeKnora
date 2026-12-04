@@ -606,7 +606,9 @@ services:
     networks:
       - WeKnora-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      # 必须走 TCP：entrypoint 的临时实例只监听 unix socket，socket 探测会让
+      # 依赖 service_healthy 的 langfuse-db-init 在真实实例就绪前抢跑。
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USER} -d ${DB_NAME}"]
       interval: 10s # 增加时间间隔
       timeout: 10s # 增加超时时间
       retries: 3 # 减少重试次数，让失败更快反馈
@@ -892,6 +894,16 @@ services:
     command:
       - |
         set -e
+        # 双保险：即使健康检查被临时实例误判，也在 TCP 可用前继续等待（最多 60s）
+        i=0
+        until pg_isready -h postgres -p 5432 -U ${DB_USER} -d postgres >/dev/null 2>&1; do
+          i=$$((i+1))
+          if [ "$$i" -ge 30 ]; then
+            echo "[langfuse-db-init] postgres is not reachable over TCP, giving up" >&2
+            exit 1
+          fi
+          sleep 2
+        done
         echo "[langfuse-db-init] ensuring database '${LANGFUSE_DB_NAME:-langfuse}' exists in WeKnora-postgres..."
         # 先刷新现有库的 collation（镜像 ICU 2.36 与宿主 2.41 不匹配时必须做），否则 CREATE DATABASE 会失败
         psql -h postgres -U ${DB_USER} -d postgres -v ON_ERROR_STOP=0 -c "ALTER DATABASE template1 REFRESH COLLATION VERSION;" >/dev/null 2>&1 || true
