@@ -290,6 +290,7 @@ export default {
     upload: 'Загрузить файл'
   },
   common: {
+    productName: '交管智能助手',
     add: 'Добавить',
     me: 'Я',
     confirm: 'Подтвердить',

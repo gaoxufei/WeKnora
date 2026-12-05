@@ -290,6 +290,7 @@ export default {
     upload: '上傳檔案'
   },
   common: {
+    productName: '交管智能助手',
     add: '新增',
     me: '我',
     confirm: '確認',

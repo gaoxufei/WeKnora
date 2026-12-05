@@ -355,6 +355,7 @@ export default {
     sharedTooltip: '共有スペース経由で外部ワークスペースからアクセス'
   },
   common: {
+    productName: '交管智能助手',
     add: '追加',
     me: '自分',
     confirm: '確認',

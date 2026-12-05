@@ -355,6 +355,7 @@ export default {
     sharedTooltip: 'Accessed from an external workspace via a shared space'
   },
   common: {
+    productName: '交管智能助手',
     add: 'Add',
     me: 'Me',
     confirm: 'Confirm',
