@@ -445,6 +445,8 @@ services:
       CLICKHOUSE_DB: default
       CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-clickhouse}
       CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-clickhouse}
+    ports:
+      - "${LANGFUSE_CLICKHOUSE_HTTP_PORT:-8123}:8123"
     volumes:
       - langfuse_clickhouse_data_dev:/var/lib/clickhouse
       - langfuse_clickhouse_logs_dev:/var/log/clickhouse-server
