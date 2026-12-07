@@ -290,6 +290,8 @@ flowchart LR
 
 ### 第一阶段：风格库 + 写作（约 2 周）
 
+功能计划与接口/数据模型见 [writing-and-proofreading-phase1.md](writing-and-proofreading-phase1.md)。
+
 - [ ] 领导画像的创建、编辑、启用、版本管理。
 - [ ] 从知识库生成画像草稿，人工确认。
 - [ ] 写作任务创建、素材多选、领导风格选择。
