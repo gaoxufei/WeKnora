@@ -5,7 +5,10 @@ tmp_dir = "tmp"
 [build]
   args_bin = []
   bin = "./tmp/main"
-  cmd = "go build -tags \"${GO_BUILD_TAGS}\" -ldflags=\"$(./scripts/get_version.sh ldflags) -X 'google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=warn'\" -o ./tmp/main ./cmd/server"
+  # 开发热重载不注入版本元数据（BuildTime 每次变化会让链接缓存永久失效）。
+  # -buildvcs=false 省掉每次 27s 的 git status；-s -w 把 345MB 二进制降到 284MB，
+  # 链接时间从 ~220s 降到 ~100s。输出路径固定，源码未变时 Go 跳过链接。
+  cmd = "go build -buildvcs=false -tags \"${GO_BUILD_TAGS}\" -ldflags=\"-s -w -X 'google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=warn'\" -o ./tmp/main ./cmd/server"
   delay = 1000
   exclude_dir = ["assets", "tmp", "vendor", "testdata", "frontend", "migrations", "node_modules", "docs", "logs", "data", "WeKnora-Chrome-Extension", "Formula", "dataset", "docreader", "docker", "llm_debug", "web", "mcp-server", "misc", "scripts", "dist", "client", "helm", "website-docs"]
   exclude_file = []

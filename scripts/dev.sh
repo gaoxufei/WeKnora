@@ -574,6 +574,10 @@ start_app() {
     log_info "数据库地址: $DB_HOST:${DB_PORT:-5432}"
 
     export CGO_CFLAGS="-Wno-deprecated-declarations -Wno-gnu-folding-constant"
+    # Go 的构建工作目录默认在 /tmp（WSL 里常是 tmpfs），几百 MB 的中间对象和
+    # 产物会直接占内存并触发 swap；统一指到磁盘缓存目录，Air 分支同样受益。
+    export GOTMPDIR="${GOTMPDIR:-${HOME:-/tmp}/.cache/go-tmp}"
+    mkdir -p "$GOTMPDIR"
     if [[ "$(uname)" == "Darwin" ]]; then
       export CGO_LDFLAGS="-Wl,-no_warn_duplicate_libraries"
     fi
@@ -593,8 +597,29 @@ start_app() {
         log_info "未检测到 Air，使用普通模式启动"
         log_warning "提示: 安装 Air 可以实现代码修改后自动重启"
         log_info "安装命令: go install github.com/air-verse/air@latest"
-        LDFLAGS="$(./scripts/get_version.sh ldflags) -X 'google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=warn'"
-        go run -tags "${GO_BUILD_TAGS:-}" -ldflags="$LDFLAGS" ./cmd/server
+        # 开发模式不注入版本元数据（get_version.sh 的 BuildTime 每次都变，
+        # 会让链接缓存永久失效）。并且这里不能直接用 `go run`：Go 不缓存
+        # 可执行文件，`go run` 每次都会从头链接几百 MB 的二进制（实测 ~220s）。
+        # 改为构建到固定路径再执行，源码没变时 Go 按输出文件里的 build ID
+        # 判定 up-to-date，直接跳过链接（实测 8s）。
+        # -buildvcs=false 省掉每次构建 27s 的 git status（仓库在 /mnt/d 上很慢）。
+        # -s -w 去掉符号表/DWARF，二进制 345MB → 284MB，链接 ~220s → ~100s。
+        # 需要 dlv/IDE 对 dev.sh 产出的二进制下断点时，用 WEKNORA_DEV_STRIP=0 关闭。
+        # 版本号只在发布构建（make build / package-*）中注入。
+        DEV_BIN="${WEKNORA_DEV_BIN:-${HOME:-/tmp}/.cache/weknora-dev/dev-server}"
+        DEV_LDFLAGS="-X 'google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=warn'"
+        if [ "${WEKNORA_DEV_STRIP:-1}" != "0" ]; then
+            DEV_LDFLAGS="-s -w $DEV_LDFLAGS"
+        fi
+        mkdir -p "$(dirname "$DEV_BIN")"
+
+        log_info "构建后端（二进制约 284MB；源码未变时跳过链接，秒级）..."
+        if ! go build -buildvcs=false -tags "${GO_BUILD_TAGS:-}" \
+            -ldflags="$DEV_LDFLAGS" -o "$DEV_BIN" ./cmd/server; then
+            log_error "后端构建失败"
+            return 1
+        fi
+        exec "$DEV_BIN"
     fi
 }
 
