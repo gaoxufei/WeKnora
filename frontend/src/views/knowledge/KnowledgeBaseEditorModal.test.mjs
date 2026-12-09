@@ -59,3 +59,15 @@ test('Wiki auto-generation setting defaults on, loads from the KB, and is submit
   assert.match(source, /knowledgeEditor\.wiki\.autoGenerateLabel/)
   assert.match(source, /knowledgeEditor\.wiki\.autoGenerateTip/)
 })
+
+test('edit mode loads and submits the per-knowledge-base style profile config', () => {
+  // The style manual prompt and title are per-KB settings: they must be read
+  // from the response, submitted with the update, and editable in the card.
+  assert.match(source, /style_profile_config\?\.prompt \|\| ''/)
+  assert.match(source, /style_profile_config\?\.title \|\| ''/)
+  assert.match(source, /data\.style_profile_config = \{/)
+  assert.match(source, /updateConfig\.style_profile_config = data\.style_profile_config/)
+  assert.match(source, /v-model="formData\.styleProfileConfig\.prompt"/)
+  assert.match(source, /handleFillStyleProfileDefaults/)
+  assert.match(source, /getStyleProfileDefaults/)
+})

@@ -70,3 +70,36 @@ func TestFillOmittedIndexingFlagsKeepsDefaults(t *testing.T) {
 	assert.False(t, explicit.IndexingStrategy.VectorEnabled)
 	assert.True(t, explicit.IndexingStrategy.GraphEnabled)
 }
+
+func TestApplyKnowledgeBasePatchMergesStyleProfileConfig(t *testing.T) {
+	kb := &types.KnowledgeBase{
+		Name: "公文库",
+		StyleProfileConfig: &types.KnowledgeBaseStyleProfileConfig{
+			Prompt: "旧 prompt",
+			Title:  "旧标题",
+		},
+	}
+
+	got, err := applyKnowledgeBasePatch(kb, PatchKnowledgeBaseRequest{}, map[string]json.RawMessage{
+		"style_profile_config": json.RawMessage(`{"prompt":"新 prompt"}`),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, got.Config)
+	require.NotNil(t, got.Config.StyleProfileConfig)
+	assert.Equal(t, "新 prompt", got.Config.StyleProfileConfig.Prompt)
+	assert.Equal(t, "旧标题", got.Config.StyleProfileConfig.Title, "an omitted title stays")
+
+	fresh := &types.KnowledgeBase{Name: "新库"}
+	got, err = applyKnowledgeBasePatch(fresh, PatchKnowledgeBaseRequest{}, map[string]json.RawMessage{
+		"style_profile_config": json.RawMessage(`{"title":"发言画像"}`),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, got.Config)
+	require.NotNil(t, got.Config.StyleProfileConfig)
+	assert.Empty(t, got.Config.StyleProfileConfig.Prompt)
+	assert.Equal(t, "发言画像", got.Config.StyleProfileConfig.Title)
+
+	got, err = applyKnowledgeBasePatch(kb, PatchKnowledgeBaseRequest{}, nil)
+	require.NoError(t, err)
+	assert.Nil(t, got.Config, "a patch without the section leaves it alone")
+}

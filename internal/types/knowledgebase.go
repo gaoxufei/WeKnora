@@ -117,6 +117,10 @@ type KnowledgeBase struct {
 	// topics, typical questions and the aggregate snapshot they came from. It
 	// never overwrites the user-authored Description; both are shown to agents.
 	GeneratedProfile *KnowledgeBaseProfile `yaml:"generated_profile" json:"generated_profile,omitempty" gorm:"column:generated_profile;type:json"` //nolint:lll // one-line struct tag
+	// StyleProfileConfig customizes style-profile induction for this knowledge
+	// base: a replacement prompt and the generated document title. Empty
+	// fields fall back to the deployment defaults.
+	StyleProfileConfig *KnowledgeBaseStyleProfileConfig `yaml:"style_profile_config" json:"style_profile_config,omitempty" gorm:"column:style_profile_config;type:json" extensions:"x-agent,x-agent-detail"` //nolint:lll // one-line struct tag
 	// WikiConfig stores wiki-specific configuration (only for wiki type knowledge bases)
 	WikiConfig *WikiConfig `yaml:"wiki_config"             json:"wiki_config"             gorm:"column:wiki_config;type:json" extensions:"x-agent,x-agent-detail"`
 	// IndexingStrategy controls which indexing pipelines are active for this knowledge base.
@@ -178,6 +182,9 @@ type KnowledgeBaseConfig struct {
 	// ProfileConfig controls optional automatic knowledge-base description
 	// generation. nil means "no change" when updating.
 	ProfileConfig *KnowledgeBaseProfileConfig `yaml:"profile_config" json:"profile_config"`
+	// StyleProfileConfig replaces the style-profile prompt and title. nil
+	// means "no change" when updating.
+	StyleProfileConfig *KnowledgeBaseStyleProfileConfig `yaml:"style_profile_config" json:"style_profile_config"`
 	// IndexingStrategy controls which indexing pipelines are active.
 	// nil means "no change" when updating (preserves existing strategy).
 	IndexingStrategy *IndexingStrategy `yaml:"indexing_strategy"       json:"indexing_strategy"`

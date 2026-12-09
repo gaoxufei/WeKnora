@@ -850,7 +850,15 @@ export default {
         regenerate: '重新生成',
         generated: '风格手册已生成',
         generateFailed: '风格手册生成失败',
-        tip: '生成的手册会作为普通文档参与检索；再次生成会更新同一篇文档。'
+        tip: '生成的手册会作为普通文档参与检索；再次生成会更新同一篇文档。',
+        titleLabel: '手册标题',
+        titlePlaceholder: '留空使用默认标题',
+        promptLabel: '生成 Prompt',
+        promptPlaceholder: '留空使用系统默认模板；填写后完整替换 system prompt',
+        promptTip: 'Prompt 中的 language 占位符（双花括号）在生成时替换。标题或文件名含“风格手册”的文档不参与抽样。',
+        fillDefault: '填入默认模板',
+        resetDefault: '恢复默认',
+        defaultsFailed: '默认模板加载失败'
       }
     },
     errors: {

@@ -980,7 +980,15 @@ export default {
         regenerate: 'Regenerate',
         generated: 'Style manual generated',
         generateFailed: 'Failed to generate the style manual',
-        tip: 'The manual is a normal document and participates in retrieval; regenerating updates the same document.'
+        tip: 'The manual is a normal document and participates in retrieval; regenerating updates the same document.',
+        titleLabel: 'Manual title',
+        titlePlaceholder: 'Leave empty to use the default title',
+        promptLabel: 'Generation prompt',
+        promptPlaceholder: 'Leave empty to use the system template; a value replaces the system prompt',
+        promptTip: 'The language placeholder is rendered before generation. Documents whose title or file name contains the manual marker are excluded from sampling.',
+        fillDefault: 'Fill with default',
+        resetDefault: 'Restore default',
+        defaultsFailed: 'Failed to load the default template'
       }
     },
     wiki: {

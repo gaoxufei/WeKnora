@@ -253,6 +253,9 @@ func RegisterKnowledgeBaseRoutes(r *gin.RouterGroup, handler *handler.KnowledgeB
 		// 从库内历史发文归纳风格手册，并以文档写回 — 与更新知识库同档鉴权。
 		kbManagement.POST("/:id/style-profile/generate", g.OwnedKBOrAdmin(), g.KBAccessWrite("id"),
 			handler.GenerateKnowledgeBaseStyleProfile)
+		// 风格手册的部署默认 prompt 与标题 — 只读，供设置页“填入默认”。
+		kb.GET("/:id/style-profile/defaults", g.Viewer(), g.KBAccessRead("id"),
+			handler.GetStyleProfilePromptDefaults)
 		kbManagement.DELETE("/:id", g.OwnedKBOrAdmin(), g.KBAccessWrite("id"), handler.DeleteKnowledgeBase)
 		// 置顶/取消置顶知识库 — 创建者本人 OR Admin+ 且对 KB 有 write 权限
 		// Pin state is now per-(user, kb) (migration 000050). Anyone with

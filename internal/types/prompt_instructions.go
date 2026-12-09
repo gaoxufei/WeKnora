@@ -42,6 +42,10 @@ func NormalizeKnowledgeBasePromptInstructions(kb *KnowledgeBase) {
 	if kb.ExtractConfig != nil {
 		kb.ExtractConfig.CustomInstructions = strings.TrimSpace(kb.ExtractConfig.CustomInstructions)
 	}
+	if kb.StyleProfileConfig != nil {
+		kb.StyleProfileConfig.Prompt = strings.TrimSpace(kb.StyleProfileConfig.Prompt)
+		kb.StyleProfileConfig.Title = strings.TrimSpace(kb.StyleProfileConfig.Title)
+	}
 }
 
 // ValidateKnowledgeBasePromptInstructions checks length limits on KB-scoped
@@ -66,6 +70,9 @@ func ValidateKnowledgeBasePromptInstructions(kb *KnowledgeBase) error {
 	}
 	if kb.ExtractConfig != nil {
 		fields["graph extraction instructions"] = kb.ExtractConfig.CustomInstructions
+	}
+	if err := ValidateKnowledgeBaseStyleProfileConfig(kb.StyleProfileConfig); err != nil {
+		return err
 	}
 	return validatePromptInstructionFields(fields)
 }

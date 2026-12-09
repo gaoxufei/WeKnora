@@ -396,6 +396,7 @@ export function updateKnowledgeBase(id: string, data: {
     };
     auto_tag_config?: { enabled: boolean; model_id?: string; max_tags?: number; skip_if_tagged?: boolean };
     profile_config?: KnowledgeBaseProfileConfig;
+    style_profile_config?: StyleProfileConfig;
     indexing_strategy?: {
       vector_enabled: boolean;
       keyword_enabled: boolean;
@@ -458,6 +459,17 @@ export interface StyleProfileResult {
   document_count: number;
   documents: string[];
   created: boolean;
+}
+
+/** Per-knowledge-base style manual prompt and title. Empty fields use defaults. */
+export interface StyleProfileConfig {
+  prompt?: string;
+  title?: string;
+}
+
+/** Deployment defaults, used by the editor's "fill with default" action. */
+export function getStyleProfileDefaults(id: string) {
+  return get(`/api/v1/knowledge-bases/${id}/style-profile/defaults`);
 }
 
 /** Induces a style manual from the knowledge base's own documents and writes it back. */

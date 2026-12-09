@@ -654,6 +654,9 @@ func (s *knowledgeBaseService) UpdateKnowledgeBase(ctx context.Context,
 			profileWasEnabled = kb.ProfileConfig.IsEnabled()
 			kb.ProfileConfig = config.ProfileConfig
 		}
+		if config.StyleProfileConfig != nil {
+			kb.StyleProfileConfig = config.StyleProfileConfig
+		}
 		if config.ExtractConfig != nil {
 			kb.ExtractConfig = config.ExtractConfig
 			changedFields = append(changedFields, "extract_config")

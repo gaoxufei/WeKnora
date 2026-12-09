@@ -26,13 +26,6 @@ const (
 	styleProfileChunkRunes = 1500
 	// styleProfileTotalRunes bounds the whole prompt body.
 	styleProfileTotalRunes = 14000
-	// styleProfileDocumentTitle is stable so regeneration updates one document.
-	styleProfileDocumentTitle = "风格手册（自动归纳）"
-	// styleProfileManualMarker filters existing hand-written manuals out of the
-	// induction sample. A manual is distilled style, not source material;
-	// feeding it back makes the model paraphrase rules instead of observing
-	// speeches. Generated manifests are already excluded by channel.
-	styleProfileManualMarker = "风格手册"
 	// styleProfileDefaultMaxTokens is the completion budget for the Markdown
 	// profile. A seven-section manual needs far more than the 2k description
 	// budget; operators can raise it without a rebuild.
@@ -41,25 +34,9 @@ const (
 	styleProfileMaxTokensEnv = "STYLE_PROFILE_MAX_TOKENS"
 )
 
-// defaultStyleProfilePrompt is used when no template is configured.
-const defaultStyleProfilePrompt = `你是公文文风分析助手。根据提供的领导历史发文片段，归纳一份可复用的写作画像。
-只输出 Markdown 正文，不要解释、不要代码围栏。
-
-必须包含以下小节：
-# {知识库名}风格手册
-## 身份与场合
-## 语言习惯
-## 结构套路
-## 篇幅与格式
-## 称谓
-## 常用词与忌用词
-## 质量红线
-
-规则：
-- 只依据材料，不编造数据、政策、人名、机构。
-- 每条判断尽量附一句不超过 30 字的原文短例。
-- 材料不足以判断的小节写“待补”，不要用通用套话填充。
-- 用 {{language}} 写作。`
+// styleProfileDefaultPrompt falls back when neither the knowledge base nor
+// the YAML template names a prompt. The knowledge base wins.
+const styleProfileDefaultPrompt = types.DefaultStyleProfilePrompt
 
 // KnowledgeBaseStyleProfileService induces a style profile from the knowledge
 // base's own documents and stores it back as a generated Markdown document.
@@ -104,7 +81,8 @@ func (s *KnowledgeBaseStyleProfileService) GenerateStyleProfile(
 	if err != nil {
 		return nil, fmt.Errorf("list knowledge for style profile: %w", err)
 	}
-	excerpts, titles, err := s.collectExcerpts(ctx, kb, docs)
+	effectiveTitle := styleProfileTitle(kb)
+	excerpts, titles, err := s.collectExcerpts(ctx, kb, docs, effectiveTitle)
 	if err != nil {
 		return nil, err
 	}
@@ -121,10 +99,7 @@ func (s *KnowledgeBaseStyleProfileService) GenerateStyleProfile(
 		return nil, fmt.Errorf("get chat model %s: %w", modelID, err)
 	}
 
-	systemPrompt := defaultStyleProfilePrompt
-	if s.config != nil && strings.TrimSpace(s.config.Conversation.GenerateKBStyleProfilePrompt) != "" {
-		systemPrompt = s.config.Conversation.GenerateKBStyleProfilePrompt
-	}
+	systemPrompt := resolveStyleProfilePrompt(s.config, kb)
 	systemPrompt = types.RenderPromptPlaceholders(systemPrompt, types.PlaceholderValues{
 		"language": types.LanguageNameFromContext(ctx),
 	})
@@ -147,7 +122,7 @@ func (s *KnowledgeBaseStyleProfileService) GenerateStyleProfile(
 		return nil, types.ErrStyleProfileEmptyOutput
 	}
 
-	title := styleProfileDocumentTitle
+	title := effectiveTitle
 	payload := &types.ManualKnowledgePayload{
 		Title:   title,
 		Content: content,
@@ -186,7 +161,7 @@ func (s *KnowledgeBaseStyleProfileService) GenerateStyleProfile(
 // collectExcerpts selects documents evenly across the knowledge base and
 // samples up to three text chunks from each, bounded by the prompt budget.
 func (s *KnowledgeBaseStyleProfileService) collectExcerpts(
-	ctx context.Context, kb *types.KnowledgeBase, docs []*types.Knowledge,
+	ctx context.Context, kb *types.KnowledgeBase, docs []*types.Knowledge, customTitle string,
 ) ([]styleExcerpt, []string, error) {
 	candidates := make([]*types.Knowledge, 0, len(docs))
 	for _, doc := range docs {
@@ -199,7 +174,7 @@ func (s *KnowledgeBaseStyleProfileService) collectExcerpts(
 		if strings.TrimSpace(doc.Title) == "" && strings.TrimSpace(doc.FileName) == "" {
 			continue
 		}
-		if isStyleProfileManual(doc) {
+		if isStyleProfileManual(doc, customTitle) {
 			continue
 		}
 		candidates = append(candidates, doc)
@@ -338,17 +313,52 @@ func findGeneratedStyleProfile(docs []*types.Knowledge) *types.Knowledge {
 	return nil
 }
 
+// resolveStyleProfilePrompt picks the prompt in precedence order: the
+// knowledge base's own prompt, then the YAML template, then the constant.
+func resolveStyleProfilePrompt(cfg *config.Config, kb *types.KnowledgeBase) string {
+	if kb != nil && kb.StyleProfileConfig != nil {
+		if prompt := strings.TrimSpace(kb.StyleProfileConfig.Prompt); prompt != "" {
+			return prompt
+		}
+	}
+	if cfg != nil && cfg.Conversation != nil {
+		if prompt := strings.TrimSpace(cfg.Conversation.GenerateKBStyleProfilePrompt); prompt != "" {
+			return prompt
+		}
+	}
+	return styleProfileDefaultPrompt
+}
+
+// styleProfileTitle returns the generated document title: the knowledge base's
+// own title, or the deployment default.
+func styleProfileTitle(kb *types.KnowledgeBase) string {
+	if kb != nil && kb.StyleProfileConfig != nil {
+		if title := strings.TrimSpace(kb.StyleProfileConfig.Title); title != "" {
+			return title
+		}
+	}
+	return types.DefaultStyleProfileTitle
+}
+
 // isStyleProfileManual reports whether a document is a hand-written or
 // previously generated style manual rather than historical source material.
-func isStyleProfileManual(doc *types.Knowledge) bool {
+// Generated manuals are excluded by channel; this catches hand-written ones by
+// the deployment marker and by the knowledge base's own title.
+func isStyleProfileManual(doc *types.Knowledge, customTitle string) bool {
 	if doc == nil {
 		return false
 	}
-	title := strings.TrimSpace(doc.Title)
-	if strings.Contains(title, styleProfileManualMarker) {
-		return true
+	markers := []string{types.StyleProfileManualMarker}
+	if title := strings.TrimSpace(customTitle); title != "" && title != types.DefaultStyleProfileTitle {
+		markers = append(markers, title)
 	}
-	return strings.Contains(doc.FileName, styleProfileManualMarker)
+	title := strings.TrimSpace(doc.Title)
+	for _, marker := range markers {
+		if strings.Contains(title, marker) || strings.Contains(doc.FileName, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func displayDocTitle(doc *types.Knowledge) string {

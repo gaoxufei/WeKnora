@@ -901,9 +901,10 @@ func (h *KnowledgeBaseHandler) UpdateKnowledgeBase(c *gin.Context) {
 	}
 	if req.Config != nil {
 		probe := &types.KnowledgeBase{
-			ChunkingConfig: req.Config.ChunkingConfig,
-			WikiConfig:     req.Config.WikiConfig,
-			ProfileConfig:  req.Config.ProfileConfig,
+			ChunkingConfig:     req.Config.ChunkingConfig,
+			WikiConfig:         req.Config.WikiConfig,
+			ProfileConfig:      req.Config.ProfileConfig,
+			StyleProfileConfig: req.Config.StyleProfileConfig,
 		}
 		if req.Config.ImageProcessingConfig != nil {
 			probe.ImageProcessingConfig = *req.Config.ImageProcessingConfig
@@ -1008,6 +1009,8 @@ type PatchKnowledgeBaseRequest struct {
 	AutoTag *types.AutoTagConfig `json:"auto_tag_config"`
 	// AI description of the knowledge base.
 	Profile *types.KnowledgeBaseProfileConfig `json:"profile_config"`
+	// Style-profile prompt and title. Fields left out stay as they are.
+	StyleProfile *types.KnowledgeBaseStyleProfileConfig `json:"style_profile_config"`
 	// Image captions.
 	VLM *types.VLMConfig `json:"vlm_config"`
 	// Speech transcription.
@@ -1156,6 +1159,17 @@ func applyKnowledgeBasePatch(
 	}
 	if _, ok := sections["profile_config"]; ok && string(sections["profile_config"]) != "null" {
 		cfg.ProfileConfig = &profile
+	}
+
+	styleProfile := types.KnowledgeBaseStyleProfileConfig{}
+	if kb.StyleProfileConfig != nil {
+		styleProfile = *kb.StyleProfileConfig
+	}
+	if err := merge("style_profile_config", &styleProfile); err != nil {
+		return out, err
+	}
+	if _, ok := sections["style_profile_config"]; ok && string(sections["style_profile_config"]) != "null" {
+		cfg.StyleProfileConfig = &styleProfile
 	}
 
 	asr := kb.ASRConfig
@@ -1311,6 +1325,7 @@ func (h *KnowledgeBaseHandler) PatchKnowledgeBase(c *gin.Context) {
 			probe.ChunkingConfig = update.Config.ChunkingConfig
 			probe.WikiConfig = update.Config.WikiConfig
 			probe.ProfileConfig = update.Config.ProfileConfig
+			probe.StyleProfileConfig = update.Config.StyleProfileConfig
 			if update.Config.ImageProcessingConfig != nil {
 				probe.ImageProcessingConfig = *update.Config.ImageProcessingConfig
 			}
@@ -1444,6 +1459,46 @@ func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseStyleProfile(c *gin.Context)
 // knowledgeBaseStyleProfileRequestTimeout bounds one induction: sampling plus
 // one long Markdown completion, then async indexing of the generated document.
 const knowledgeBaseStyleProfileRequestTimeout = 5 * time.Minute
+
+// StyleProfilePromptDefaults is the deployment default prompt and title shown
+// by the knowledge-base editor.
+type StyleProfilePromptDefaults struct {
+	Prompt string `json:"prompt"`
+	Title  string `json:"title"`
+}
+
+// GetStyleProfilePromptDefaults godoc
+// @Summary      获取风格手册默认 prompt 与标题
+// @Description  返回部署默认的 system prompt 与文档标题，供设置页“填入默认”使用
+// @Tags         知识库
+// @Produce      json
+// @Param        id   path  string  true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Success      200  {object}  handler.DataResponse{data=handler.StyleProfilePromptDefaults}  "默认值"
+// @Failure      403  {object}  errors.AppError  "无权限"
+// @Failure      404  {object}  errors.AppError  "知识库不存在"
+// @Security     Bearer
+// @Security     ApiKeyAuth
+// @Router       /knowledge-bases/{id}/style-profile/defaults [get]
+func (h *KnowledgeBaseHandler) GetStyleProfilePromptDefaults(c *gin.Context) {
+	if _, _, _, _, err := h.validateAndGetKnowledgeBase(c); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	prompt := ""
+	if h.cfg != nil {
+		prompt = strings.TrimSpace(h.cfg.Conversation.GenerateKBStyleProfilePrompt)
+	}
+	if prompt == "" {
+		prompt = types.DefaultStyleProfilePrompt
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"data": StyleProfilePromptDefaults{
+			Prompt: prompt,
+			Title:  types.DefaultStyleProfileTitle,
+		},
+	})
+}
 
 // DeleteKnowledgeBase godoc
 // @Summary      删除知识库

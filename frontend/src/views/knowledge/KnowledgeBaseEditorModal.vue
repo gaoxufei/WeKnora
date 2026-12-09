@@ -252,6 +252,44 @@
               <label class="form-label">{{ $t('knowledgeEditor.basic.styleProfile.title') }}</label>
               <div class="kb-profile-card">
                 <p class="kb-profile-hint">{{ $t('knowledgeEditor.basic.styleProfile.hint') }}</p>
+                <div class="style-profile-config">
+                  <div class="form-item">
+                    <label class="form-label">
+                      {{ $t('knowledgeEditor.basic.styleProfile.titleLabel') }}
+                    </label>
+                    <t-input
+                      v-model="formData.styleProfileConfig.title"
+                      :placeholder="$t('knowledgeEditor.basic.styleProfile.titlePlaceholder')"
+                      :maxlength="200"
+                    />
+                  </div>
+                  <div class="form-item">
+                    <label class="form-label">
+                      {{ $t('knowledgeEditor.basic.styleProfile.promptLabel') }}
+                    </label>
+                    <t-textarea
+                      v-model="formData.styleProfileConfig.prompt"
+                      :placeholder="$t('knowledgeEditor.basic.styleProfile.promptPlaceholder')"
+                      :maxlength="16000"
+                      :autosize="{ minRows: 5, maxRows: 12 }"
+                    />
+                    <div class="style-profile-actions">
+                      <t-button
+                        size="small"
+                        variant="text"
+                        theme="primary"
+                        :loading="styleProfileDefaultsLoading"
+                        @click="handleFillStyleProfileDefaults"
+                      >
+                        {{ $t('knowledgeEditor.basic.styleProfile.fillDefault') }}
+                      </t-button>
+                      <t-button size="small" variant="text" @click="handleResetStyleProfileConfig">
+                        {{ $t('knowledgeEditor.basic.styleProfile.resetDefault') }}
+                      </t-button>
+                    </div>
+                  </div>
+                  <p class="form-tip">{{ $t('knowledgeEditor.basic.styleProfile.promptTip') }}</p>
+                </div>
                 <div class="kb-profile-footer">
                   <span class="kb-profile-meta">
                     {{ styleProfileResult
@@ -670,6 +708,7 @@ import {
   rebuildKBIndex,
   generateKnowledgeBaseProfile,
   generateKnowledgeBaseStyleProfile,
+  getStyleProfileDefaults,
   type StyleProfileResult,
   mergeImageActions,
   fetchImageAttrSchema,
@@ -797,6 +836,7 @@ const generatedProfile = ref<KnowledgeBaseProfile | null>(null)
 const generatingProfile = ref(false)
 const generatingStyleProfile = ref(false)
 const styleProfileResult = ref<StyleProfileResult | null>(null)
+const styleProfileDefaultsLoading = ref(false)
 const generatedProfileHasText = computed(() => {
   const p = generatedProfile.value
   return !!(p && (p.gist || p.topics?.length || p.typical_questions?.length))
@@ -1087,6 +1127,11 @@ const initFormData = (type: 'document' | 'faq' = 'document') => {
       modelId: '',
       customInstructions: ''
     },
+    // 风格手册的库级 prompt 与文档标题；留空使用部署默认值。
+    styleProfileConfig: {
+      prompt: '',
+      title: ''
+    },
     wikiConfig: {
       autoGenerate: true,
       synthesisModelId: '',
@@ -1258,6 +1303,10 @@ const loadKBData = async (
         enabled: kb.profile_config?.enabled || false,
         modelId: kb.profile_config?.model_id || '',
         customInstructions: kb.profile_config?.custom_instructions || ''
+      },
+      styleProfileConfig: {
+        prompt: (kb as any).style_profile_config?.prompt || '',
+        title: (kb as any).style_profile_config?.title || ''
       },
       wikiConfig: {
         autoGenerate: kb.wiki_config?.auto_generate ?? true,
@@ -1540,6 +1589,34 @@ const handleGenerateStyleProfile = async () => {
   }
 }
 
+// Fill the editor with the deployment default prompt, so the user can edit a
+// copy instead of writing the whole template. The title stays empty on purpose:
+// an empty title keeps following the deployment default across upgrades.
+const handleFillStyleProfileDefaults = async () => {
+  const kbId = activeKbId.value
+  if (!kbId || !formData.value || styleProfileDefaultsLoading.value) return
+  styleProfileDefaultsLoading.value = true
+  try {
+    const result: any = await getStyleProfileDefaults(kbId)
+    const data = result?.data || {}
+    formData.value.styleProfileConfig.prompt = data.prompt || ''
+  } catch (error: any) {
+    console.error('Load style profile defaults failed:', error)
+    MessagePlugin.error(
+      error?.message || t('knowledgeEditor.basic.styleProfile.defaultsFailed'),
+    )
+  } finally {
+    styleProfileDefaultsLoading.value = false
+  }
+}
+
+// Clearing both fields restores the deployment default prompt and title.
+const handleResetStyleProfileConfig = () => {
+  if (!formData.value) return
+  formData.value.styleProfileConfig.prompt = ''
+  formData.value.styleProfileConfig.title = ''
+}
+
 const handleAdoptProfileGist = () => {
   const gist = generatedProfile.value?.gist
   if (!gist || !formData.value) return
@@ -1737,6 +1814,11 @@ const buildSubmitData = () => {
     custom_instructions: formData.value.profileConfig?.customInstructions || ''
   }
 
+  data.style_profile_config = {
+    prompt: formData.value.styleProfileConfig?.prompt || '',
+    title: formData.value.styleProfileConfig?.title || ''
+  }
+
   if (formData.value.type === 'faq') {
     data.faq_config = {
       index_mode: formData.value.faqConfig?.indexMode || 'question_only',
@@ -1865,6 +1947,7 @@ const doSubmit = async () => {
       if (formData.value.type !== 'faq') {
         updateConfig.auto_tag_config = data.auto_tag_config
         updateConfig.profile_config = data.profile_config
+        updateConfig.style_profile_config = data.style_profile_config
         updateConfig.indexing_strategy = {
           vector_enabled: formData.value.indexingStrategy?.vectorEnabled ?? true,
           keyword_enabled: formData.value.indexingStrategy?.keywordEnabled ?? true,
@@ -2552,6 +2635,23 @@ watch(() => chatResources.allModels, (list) => {
     color: var(--td-error-color);
     margin-left: 2px;
     font-weight: 500;
+  }
+}
+
+.style-profile-config {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px dashed var(--td-component-stroke);
+
+  .form-item {
+    margin-bottom: 10px;
+  }
+
+  .style-profile-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+    margin-top: 4px;
   }
 }
 
