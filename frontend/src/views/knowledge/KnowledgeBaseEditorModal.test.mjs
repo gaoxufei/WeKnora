@@ -71,3 +71,17 @@ test('edit mode loads and submits the per-knowledge-base style profile config', 
   assert.match(source, /handleFillStyleProfileDefaults/)
   assert.match(source, /getStyleProfileDefaults/)
 })
+
+test('style profile prompt templates load, save, and delete from the editor', () => {
+  assert.match(source, /listStyleProfileTemplates\(kbId\)/)
+  assert.match(source, /saveStyleProfileTemplate\(kbId, \{ name, prompt \}\)/)
+  assert.match(source, /deleteStyleProfileTemplate\(kbId, template\.id\)/)
+  assert.match(source, /handleSelectStyleProfileTemplate/)
+  assert.match(source, /v-model="styleProfileTemplateName"/)
+})
+
+test('generation sends the unsaved editor prompt and title', () => {
+  assert.match(source, /generateKnowledgeBaseStyleProfile\(kbId, \{/)
+  assert.match(source, /prompt: formData\.value\?\.styleProfileConfig\.prompt \|\| ''/)
+  assert.match(source, /title: formData\.value\?\.styleProfileConfig\.title \|\| ''/)
+})

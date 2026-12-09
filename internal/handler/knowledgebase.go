@@ -1407,12 +1407,49 @@ func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseProfile(c *gin.Context) {
 // model call.
 const knowledgeBaseProfileRequestTimeout = 2 * time.Minute
 
+// StyleProfileGenerateRequest carries editor state that has not been saved to
+// the knowledge base yet. Omitted fields keep the stored configuration; an
+// explicit empty string falls back to the deployment default.
+type StyleProfileGenerateRequest struct {
+	Prompt *string `json:"prompt"`
+	Title  *string `json:"title"`
+}
+
+// applyStyleProfileOverrides copies the knowledge base and applies the request
+// overrides, so an accepted generation does not write the editor state back to
+// the database.
+func applyStyleProfileOverrides(
+	kb *types.KnowledgeBase, req StyleProfileGenerateRequest,
+) (*types.KnowledgeBase, error) {
+	if kb == nil || (req.Prompt == nil && req.Title == nil) {
+		return kb, nil
+	}
+	cfg := types.KnowledgeBaseStyleProfileConfig{}
+	if kb.StyleProfileConfig != nil {
+		cfg = *kb.StyleProfileConfig
+	}
+	if req.Prompt != nil {
+		cfg.Prompt = *req.Prompt
+	}
+	if req.Title != nil {
+		cfg.Title = *req.Title
+	}
+	if err := types.ValidateKnowledgeBaseStyleProfileConfig(&cfg); err != nil {
+		return nil, apperrors.NewBadRequestError(err.Error())
+	}
+	clone := *kb
+	clone.StyleProfileConfig = &cfg
+	return &clone, nil
+}
+
 // GenerateKnowledgeBaseStyleProfile godoc
 // @Summary      生成知识库风格手册
 // @Description  抽样库内历史发文，调用对话模型归纳写作画像，并以「风格手册（自动归纳）」文档写回本库
 // @Tags         知识库
+// @Accept       json
 // @Produce      json
-// @Param        id   path      string  true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Param        id       path      string                          true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Param        request  body      handler.StyleProfileGenerateRequest false  "未保存的 prompt 与标题覆盖"
 // @Success      200  {object}  handler.DataResponse{data=types.StyleProfileResult}  "生成结果"
 // @Failure      400  {object}  errors.AppError  "无可用文档或未配置模型"
 // @Failure      403  {object}  errors.AppError  "无权限"
@@ -1420,7 +1457,7 @@ const knowledgeBaseProfileRequestTimeout = 2 * time.Minute
 // @Security     Bearer
 // @Security     ApiKeyAuth
 // @x-agent      {"id":"knowledge_base.generate_style_profile","risk":"write","target":"knowledge_base.get","label":"name"}
-// @x-agent-hint "Samples up to eight parsed documents and writes an auto-generated style manual back into the knowledge base."
+// @x-agent-hint "Samples up to eight parsed documents and writes an auto-generated style manual back into the knowledge base. Optional prompt and title override the stored configuration for this run only."
 // @Router       /knowledge-bases/{id}/style-profile/generate [post]
 func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseStyleProfile(c *gin.Context) {
 	kb, id, effectiveTenantID, permission, err := h.validateAndGetKnowledgeBase(c)
@@ -1436,10 +1473,20 @@ func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseStyleProfile(c *gin.Context)
 		_ = c.Error(apperrors.NewInternalServerError("style profile service unavailable"))
 		return
 	}
+	var req StyleProfileGenerateRequest
+	if err := c.ShouldBindJSON(&req); err != nil && !stderrors.Is(err, io.EOF) {
+		_ = c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
+		return
+	}
+	generateKB, err := applyStyleProfileOverrides(kb, req)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
 	ctx := types.WithExecutionTenant(c.Request.Context(), effectiveTenantID)
 	genCtx, cancel := context.WithTimeout(ctx, knowledgeBaseStyleProfileRequestTimeout)
 	defer cancel()
-	result, err := h.styleProfileService.GenerateStyleProfile(genCtx, kb)
+	result, err := h.styleProfileService.GenerateStyleProfile(genCtx, generateKB)
 	if err != nil {
 		logger.ErrorWithFields(ctx, err, map[string]interface{}{"knowledge_base_id": id})
 		switch {
@@ -1498,6 +1545,138 @@ func (h *KnowledgeBaseHandler) GetStyleProfilePromptDefaults(c *gin.Context) {
 			Title:  types.DefaultStyleProfileTitle,
 		},
 	})
+}
+
+// StyleProfileTemplateRequest is the body of a template save.
+type StyleProfileTemplateRequest struct {
+	Name   string `json:"name"`
+	Prompt string `json:"prompt"`
+}
+
+// ListStyleProfileTemplates godoc
+// @Summary      列出风格手册 prompt 模板
+// @Description  返回内置模板与当前空间保存的模板
+// @Tags         知识库
+// @Produce      json
+// @Param        id   path  string  true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Success      200  {object}  handler.DataResponse{data=[]types.StyleProfilePromptTemplateView}  "模板列表"
+// @Failure      403  {object}  errors.AppError  "无权限"
+// @Failure      404  {object}  errors.AppError  "知识库不存在"
+// @Security     Bearer
+// @Security     ApiKeyAuth
+// @Router       /knowledge-bases/{id}/style-profile/templates [get]
+func (h *KnowledgeBaseHandler) ListStyleProfileTemplates(c *gin.Context) {
+	if _, _, _, _, err := h.validateAndGetKnowledgeBase(c); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if h.styleProfileService == nil {
+		_ = c.Error(apperrors.NewInternalServerError("style profile service unavailable"))
+		return
+	}
+	ctx := c.Request.Context()
+	tenantID := c.GetUint64(types.TenantIDContextKey.String())
+	templates, err := h.styleProfileService.ListPromptTemplates(ctx, tenantID)
+	if err != nil {
+		logger.ErrorWithFields(ctx, err, nil)
+		_ = c.Error(apperrors.NewInternalServerError(err.Error()))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": templates})
+}
+
+// SaveStyleProfileTemplate godoc
+// @Summary      保存风格手册 prompt 模板
+// @Description  按名称创建模板；同名模板更新其 prompt
+// @Tags         知识库
+// @Accept       json
+// @Produce      json
+// @Param        id       path  string                        true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Param        request  body  handler.StyleProfileTemplateRequest true  "模板名称与 prompt"
+// @Success      200  {object}  handler.DataResponse{data=types.StyleProfilePromptTemplateView}  "保存后的模板"
+// @Failure      400  {object}  errors.AppError  "模板内容无效"
+// @Failure      403  {object}  errors.AppError  "无权限"
+// @Security     Bearer
+// @Security     ApiKeyAuth
+// @Router       /knowledge-bases/{id}/style-profile/templates [post]
+func (h *KnowledgeBaseHandler) SaveStyleProfileTemplate(c *gin.Context) {
+	_, _, _, permission, err := h.validateAndGetKnowledgeBase(c)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if permission != types.OrgRoleAdmin && permission != types.OrgRoleEditor {
+		_ = c.Error(apperrors.NewForbiddenError("No permission to update knowledge base"))
+		return
+	}
+	if h.styleProfileService == nil {
+		_ = c.Error(apperrors.NewInternalServerError("style profile service unavailable"))
+		return
+	}
+	var req StyleProfileTemplateRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = c.Error(apperrors.NewBadRequestError("Invalid request parameters").WithDetails(err.Error()))
+		return
+	}
+	ctx := c.Request.Context()
+	tenantID := c.GetUint64(types.TenantIDContextKey.String())
+	createdBy, _ := types.UserIDFromContext(ctx)
+	saved, err := h.styleProfileService.SavePromptTemplate(ctx, tenantID, createdBy, req.Name, req.Prompt)
+	if err != nil {
+		_ = c.Error(styleProfileTemplateHTTPError(err))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": saved})
+}
+
+// DeleteStyleProfileTemplate godoc
+// @Summary      删除风格手册 prompt 模板
+// @Description  删除当前空间保存的模板；内置模板不可删除
+// @Tags         知识库
+// @Produce      json
+// @Param        id           path  string  true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Param        template_id  path  string  true  "模板 ID"
+// @Success      200  {object}  handler.DataResponse{data=object}  "删除结果"
+// @Failure      400  {object}  errors.AppError  "内置模板不可删除"
+// @Failure      403  {object}  errors.AppError  "无权限"
+// @Failure      404  {object}  errors.AppError  "模板不存在"
+// @Security     Bearer
+// @Security     ApiKeyAuth
+// @Router       /knowledge-bases/{id}/style-profile/templates/{template_id} [delete]
+func (h *KnowledgeBaseHandler) DeleteStyleProfileTemplate(c *gin.Context) {
+	_, _, _, permission, err := h.validateAndGetKnowledgeBase(c)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if permission != types.OrgRoleAdmin && permission != types.OrgRoleEditor {
+		_ = c.Error(apperrors.NewForbiddenError("No permission to update knowledge base"))
+		return
+	}
+	if h.styleProfileService == nil {
+		_ = c.Error(apperrors.NewInternalServerError("style profile service unavailable"))
+		return
+	}
+	ctx := c.Request.Context()
+	tenantID := c.GetUint64(types.TenantIDContextKey.String())
+	if err := h.styleProfileService.DeletePromptTemplate(ctx, tenantID, c.Param("template_id")); err != nil {
+		_ = c.Error(styleProfileTemplateHTTPError(err))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true})
+}
+
+// styleProfileTemplateHTTPError maps template errors to HTTP responses.
+func styleProfileTemplateHTTPError(err error) error {
+	switch {
+	case stderrors.Is(err, types.ErrStyleProfileTemplateInvalid),
+		stderrors.Is(err, types.ErrStyleProfileTemplateBuiltin):
+		return apperrors.NewBadRequestError(err.Error())
+	case stderrors.Is(err, types.ErrStyleProfileTemplateNotFound):
+		return apperrors.NewNotFoundError(err.Error())
+	default:
+		return apperrors.NewInternalServerError(err.Error())
+	}
 }
 
 // DeleteKnowledgeBase godoc

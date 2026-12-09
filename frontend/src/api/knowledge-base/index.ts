@@ -472,10 +472,35 @@ export function getStyleProfileDefaults(id: string) {
   return get(`/api/v1/knowledge-bases/${id}/style-profile/defaults`);
 }
 
+/** A reusable style-profile prompt: either saved in the workspace or built in. */
+export interface StyleProfilePromptTemplate {
+  id: string;
+  name: string;
+  prompt: string;
+  builtin: boolean;
+}
+
+export function listStyleProfileTemplates(id: string) {
+  return get(`/api/v1/knowledge-bases/${id}/style-profile/templates`);
+}
+
+export function saveStyleProfileTemplate(id: string, data: { name: string; prompt: string }) {
+  return post(`/api/v1/knowledge-bases/${id}/style-profile/templates`, data);
+}
+
+export function deleteStyleProfileTemplate(id: string, templateId: string) {
+  return del(`/api/v1/knowledge-bases/${id}/style-profile/templates/${encodeURIComponent(templateId)}`);
+}
+
 /** Induces a style manual from the knowledge base's own documents and writes it back. */
-export function generateKnowledgeBaseStyleProfile(id: string) {
+export function generateKnowledgeBaseStyleProfile(
+  id: string,
+  overrides?: { prompt?: string; title?: string },
+) {
   // One induction can take a minute; the global 30s JSON budget would abort it.
-  return post(`/api/v1/knowledge-bases/${id}/style-profile/generate`, {}, { timeout: 300000 });
+  return post(`/api/v1/knowledge-bases/${id}/style-profile/generate`, overrides || {}, {
+    timeout: 300000,
+  });
 }
 
 export function rebuildKBIndex(kbId: string) {

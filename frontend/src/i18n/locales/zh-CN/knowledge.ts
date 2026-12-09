@@ -853,12 +853,25 @@ export default {
         tip: '生成的手册会作为普通文档参与检索；再次生成会更新同一篇文档。',
         titleLabel: '手册标题',
         titlePlaceholder: '留空使用默认标题',
-        promptLabel: '生成 Prompt',
+        promptLabel: '手册描述',
         promptPlaceholder: '留空使用系统默认模板；填写后完整替换 system prompt',
         promptTip: 'Prompt 中的 language 占位符（双花括号）在生成时替换。标题或文件名含“风格手册”的文档不参与抽样。',
         fillDefault: '填入默认模板',
         resetDefault: '恢复默认',
-        defaultsFailed: '默认模板加载失败'
+        defaultsFailed: '默认模板加载失败',
+        templatePlaceholder: '选择模板',
+        saveTemplate: '保存为模板',
+        templateNamePlaceholder: '模板名称',
+        deleteTemplate: '删除模板',
+        templateSaved: '模板已保存',
+        templateSaveFailed: '模板保存失败',
+        templateDeleted: '模板已删除',
+        templateDeleteFailed: '模板删除失败',
+        templatesLoadFailed: '模板加载失败',
+        templatePromptRequired: '先填写 Prompt 再保存模板',
+        templateNameRequired: '请输入模板名称',
+        templateDeleteConfirm: '删除模板「{name}」？',
+        templateHint: '从下拉选择模板；选中自定义模板后可删除。'
       }
     },
     errors: {

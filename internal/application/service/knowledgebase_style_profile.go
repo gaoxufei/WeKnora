@@ -46,6 +46,7 @@ type KnowledgeBaseStyleProfileService struct {
 	chunkRepo        interfaces.ChunkRepository
 	modelService     interfaces.ModelService
 	knowledgeService interfaces.KnowledgeService
+	templateRepo     interfaces.StyleProfilePromptTemplateRepository
 }
 
 // NewKnowledgeBaseStyleProfileService constructs the service.
@@ -55,6 +56,7 @@ func NewKnowledgeBaseStyleProfileService(
 	chunkRepo interfaces.ChunkRepository,
 	modelService interfaces.ModelService,
 	knowledgeService interfaces.KnowledgeService,
+	templateRepo interfaces.StyleProfilePromptTemplateRepository,
 ) interfaces.KnowledgeBaseStyleProfileService {
 	return &KnowledgeBaseStyleProfileService{
 		config:           cfg,
@@ -62,6 +64,7 @@ func NewKnowledgeBaseStyleProfileService(
 		chunkRepo:        chunkRepo,
 		modelService:     modelService,
 		knowledgeService: knowledgeService,
+		templateRepo:     templateRepo,
 	}
 }
 

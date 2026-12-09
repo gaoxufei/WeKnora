@@ -59,12 +59,22 @@ flowchart LR
 - 权限：与“更新知识库”同档（`OwnedKBOrAdmin` + `KBAccessWrite`），handler 内再校验 Admin/Editor。
 - 同步执行，最长 5 分钟；成功后返回生成的 Markdown 与素材清单。
 - 返回字段：`knowledge_id`、`title`、`content`、`model_id`、`document_count`、`documents`、`created`。
+- 请求体可选 `{prompt, title}`：编辑器里未保存的配置只对本次调用生效，不写回知识库。缺省字段沿用已保存配置；显式空字符串回退部署默认。
 - 再次调用时按 `channel=style_profile` 找到已有文档并更新，`created=false`；找不到则新建。
 
 `GET /api/v1/knowledge-bases/:id/style-profile/defaults`
 
 - 返回部署默认的 `prompt` 与 `title`，供设置页“填入默认模板”。
 - 权限：知识库读权限（`Viewer` + `KBAccessRead`）。
+
+`GET|POST /api/v1/knowledge-bases/:id/style-profile/templates`
+`DELETE /api/v1/knowledge-bases/:id/style-profile/templates/{template_id}`
+
+- 模板按调用者空间隔离，存放在 `style_profile_prompt_templates`。
+- 列表返回内置模板（`builtin=true`）与空间保存的模板，内置在前。
+- 保存按名称幂等：同名模板更新 prompt，不新增行。
+- 内置模板（领导发文风格、公文写作风格、会议纪要风格、新闻宣传风格）由代码提供，不可修改或删除。
+- 权限：列表为读权限；保存与删除与“更新知识库”同档。
 
 ## 6. 写回与自举隔离
 
@@ -80,8 +90,11 @@ flowchart LR
 知识库 → 设置 → 基本信息，在“AI 生成描述”下方新增“风格手册（自动归纳）”卡片：
 
 - 未生成时按钮为“生成风格手册”，生成后变为“重新生成”。
-- 卡片内可编辑“手册标题”和“生成 Prompt”，留空表示使用部署默认值。
+- 卡片内可编辑“手册标题”和“手册描述”，留空表示使用部署默认值。
 - “填入默认模板”读取 `GET .../style-profile/defaults`；“恢复默认”清空两个字段。
+- Prompt 下方可选择已保存模板或内置的「领导发文风格」，选择后填充 Prompt。
+- “保存为模板”把当前 Prompt 存到当前空间；同名保存更新该模板。选中空间模板时可删除。
+- 未保存也能生成：点击生成时把当前 Prompt 与标题随请求发送，仅本次生效。
 - 保存随知识库更新提交 `style_profile_config`，下次生成立即生效，无需重启。
 - 成功后显示“已生成《风格手册（自动归纳）》 · 基于 N 篇文档”，并在下方只读预览 Markdown。
 - 请求超时单独设为 300 秒（全局 JSON 请求默认 30 秒）。
@@ -91,11 +104,12 @@ flowchart LR
 
 | 层 | 文件 |
 |---|---|
-| 类型 | `internal/types/style_profile.go`、`internal/types/style_profile_config.go`、`internal/types/interfaces/style_profile.go`、`internal/types/knowledge.go` |
-| 服务 | `internal/application/service/knowledgebase_style_profile.go` |
+| 类型 | `internal/types/style_profile.go`、`internal/types/style_profile_config.go`、`internal/types/style_profile_template.go`、`internal/types/interfaces/style_profile.go`、`internal/types/interfaces/style_profile_template.go`、`internal/types/knowledge.go` |
+| 服务 | `internal/application/service/knowledgebase_style_profile.go`、`internal/application/service/knowledgebase_style_profile_templates.go` |
+| 仓储 | `internal/application/repository/style_profile_template_repository.go` |
 | 聚合排除 | `internal/application/repository/knowledge.go` |
 | 接口 | `internal/handler/knowledgebase.go`、`internal/router/routes_knowledge.go` |
-| 迁移 | `migrations/versioned/000139_knowledge_base_style_profile_config.*`、`migrations/sqlite/000054_knowledge_base_style_profile_config.*` |
+| 迁移 | `migrations/versioned/000139_knowledge_base_style_profile_config.*`、`migrations/sqlite/000054_knowledge_base_style_profile_config.*`、`migrations/versioned/000140_style_profile_prompt_templates.*`、`migrations/sqlite/000055_style_profile_prompt_templates.*` |
 | 注入 | `internal/container/container.go` |
 | 配置 | `internal/config/config.go`、`config/config.yaml`、`config/prompt_templates/generate_kb_style_profile.yaml` |
 | 网关头 | `internal/models/api/prompt_cache.go`、`internal/models/api/openaicompletions/client.go` |

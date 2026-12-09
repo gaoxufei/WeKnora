@@ -273,6 +273,62 @@
                       :maxlength="16000"
                       :autosize="{ minRows: 5, maxRows: 12 }"
                     />
+                    <div class="style-profile-template">
+                      <t-select
+                        :value="styleProfileTemplateId"
+                        :placeholder="$t('knowledgeEditor.basic.styleProfile.templatePlaceholder')"
+                        :loading="styleProfileTemplateLoading"
+                        clearable
+                        @change="handleSelectStyleProfileTemplate"
+                      >
+                        <t-option
+                          v-for="tpl in styleProfileTemplates"
+                          :key="tpl.id"
+                          :value="tpl.id"
+                          :label="tpl.name"
+                        />
+                      </t-select>
+                      <t-button
+                        size="small"
+                        variant="text"
+                        theme="primary"
+                        @click="toggleSaveStyleProfileTemplate"
+                      >
+                        {{ $t('knowledgeEditor.basic.styleProfile.saveTemplate') }}
+                      </t-button>
+                      <t-button
+                        v-if="selectedStyleProfileTemplate && !selectedStyleProfileTemplate.builtin"
+                        size="small"
+                        variant="outline"
+                        theme="danger"
+                        @click="handleDeleteStyleProfileTemplate"
+                      >
+                        <template #icon><t-icon name="delete" /></template>
+                        {{ $t('knowledgeEditor.basic.styleProfile.deleteTemplate') }}
+                      </t-button>
+                    </div>
+                    <p class="form-tip">{{ $t('knowledgeEditor.basic.styleProfile.templateHint') }}</p>
+                    <div v-if="showSaveStyleProfileTemplate" class="style-profile-template-save">
+                      <t-input
+                        v-model="styleProfileTemplateName"
+                        :maxlength="100"
+                        :placeholder="$t('knowledgeEditor.basic.styleProfile.templateNamePlaceholder')"
+                      />
+                      <t-button
+                        size="small"
+                        theme="primary"
+                        :loading="styleProfileTemplateSaving"
+                        @click="handleSaveStyleProfileTemplate"
+                      >
+                        {{ $t('common.save') }}
+                      </t-button>
+                      <t-button size="small" variant="text" @click="showSaveStyleProfileTemplate = false">
+                        {{ $t('common.cancel') }}
+                      </t-button>
+                    </div>
+                    <p v-if="styleProfileTemplatesError" class="form-tip">
+                      {{ $t('knowledgeEditor.basic.styleProfile.templatesLoadFailed') }}
+                    </p>
                     <div class="style-profile-actions">
                       <t-button
                         size="small"
@@ -709,6 +765,10 @@ import {
   generateKnowledgeBaseProfile,
   generateKnowledgeBaseStyleProfile,
   getStyleProfileDefaults,
+  listStyleProfileTemplates,
+  saveStyleProfileTemplate,
+  deleteStyleProfileTemplate,
+  type StyleProfilePromptTemplate,
   type StyleProfileResult,
   mergeImageActions,
   fetchImageAttrSchema,
@@ -837,6 +897,16 @@ const generatingProfile = ref(false)
 const generatingStyleProfile = ref(false)
 const styleProfileResult = ref<StyleProfileResult | null>(null)
 const styleProfileDefaultsLoading = ref(false)
+const styleProfileTemplates = ref<StyleProfilePromptTemplate[]>([])
+const styleProfileTemplateLoading = ref(false)
+const styleProfileTemplateSaving = ref(false)
+const styleProfileTemplateId = ref('')
+const styleProfileTemplateName = ref('')
+const showSaveStyleProfileTemplate = ref(false)
+const styleProfileTemplatesError = ref(false)
+const selectedStyleProfileTemplate = computed<StyleProfilePromptTemplate | null>(() =>
+  styleProfileTemplates.value.find((tpl) => tpl.id === styleProfileTemplateId.value) || null,
+)
 const generatedProfileHasText = computed(() => {
   const p = generatedProfile.value
   return !!(p && (p.gist || p.topics?.length || p.typical_questions?.length))
@@ -1204,6 +1274,7 @@ const loadKBData = async (
     hasFiles.value = (filesResult as any)?.total > 0
     generatedProfile.value = (kb as any).generated_profile || null
     styleProfileResult.value = null
+    void loadStyleProfileTemplates()
     kbCreatorId.value = (kb as any).creator_id || ''
     kbTenantId.value = Number((kb as any).tenant_id || 0)
 
@@ -1575,7 +1646,12 @@ const handleGenerateStyleProfile = async () => {
   if (!kbId || generatingStyleProfile.value) return
   generatingStyleProfile.value = true
   try {
-    const result: any = await generateKnowledgeBaseStyleProfile(kbId)
+    // Send the editor state so an unsaved prompt or title applies to this run;
+    // the backend uses it as an override and does not persist it.
+    const result: any = await generateKnowledgeBaseStyleProfile(kbId, {
+      prompt: formData.value?.styleProfileConfig.prompt || '',
+      title: formData.value?.styleProfileConfig.title || '',
+    })
     if (!result?.success) {
       throw new Error(result?.message || t('knowledgeEditor.basic.styleProfile.generateFailed'))
     }
@@ -1615,6 +1691,111 @@ const handleResetStyleProfileConfig = () => {
   if (!formData.value) return
   formData.value.styleProfileConfig.prompt = ''
   formData.value.styleProfileConfig.title = ''
+  styleProfileTemplateId.value = ''
+}
+
+// Load the shipped template plus this workspace's saved templates.
+const loadStyleProfileTemplates = async () => {
+  const kbId = activeKbId.value
+  if (!kbId || styleProfileTemplateLoading.value) return
+  styleProfileTemplateLoading.value = true
+  styleProfileTemplatesError.value = false
+  try {
+    const result: any = await listStyleProfileTemplates(kbId)
+    if (!result?.success) {
+      throw new Error(result?.message || t('knowledgeEditor.basic.styleProfile.templatesLoadFailed'))
+    }
+    styleProfileTemplates.value = result.data || []
+  } catch (error: any) {
+    console.error('Load style profile templates failed:', error)
+    styleProfileTemplatesError.value = true
+  } finally {
+    styleProfileTemplateLoading.value = false
+  }
+}
+
+const handleSelectStyleProfileTemplate = (value: unknown) => {
+  const id = typeof value === 'string' ? value : ''
+  styleProfileTemplateId.value = id
+  if (!formData.value) return
+  const template = styleProfileTemplates.value.find((tpl) => tpl.id === id)
+  if (template) {
+    formData.value.styleProfileConfig.prompt = template.prompt
+  }
+}
+
+const toggleSaveStyleProfileTemplate = () => {
+  showSaveStyleProfileTemplate.value = !showSaveStyleProfileTemplate.value
+  if (showSaveStyleProfileTemplate.value && styleProfileTemplateName.value === '' &&
+    selectedStyleProfileTemplate.value && !selectedStyleProfileTemplate.value.builtin) {
+    styleProfileTemplateName.value = selectedStyleProfileTemplate.value.name
+  }
+}
+
+// Save the current prompt as a reusable workspace template. A repeated name
+// updates that template instead of creating a duplicate.
+const handleSaveStyleProfileTemplate = async () => {
+  const kbId = activeKbId.value
+  const prompt = (formData.value?.styleProfileConfig.prompt || '').trim()
+  const name = styleProfileTemplateName.value.trim()
+  if (!kbId || !prompt) {
+    MessagePlugin.warning(t('knowledgeEditor.basic.styleProfile.templatePromptRequired'))
+    return
+  }
+  if (!name) {
+    MessagePlugin.warning(t('knowledgeEditor.basic.styleProfile.templateNameRequired'))
+    return
+  }
+  if (styleProfileTemplateSaving.value) return
+  styleProfileTemplateSaving.value = true
+  try {
+    const result: any = await saveStyleProfileTemplate(kbId, { name, prompt })
+    if (!result?.success) {
+      throw new Error(result?.message || t('knowledgeEditor.basic.styleProfile.templateSaveFailed'))
+    }
+    styleProfileTemplateId.value = result.data?.id || ''
+    styleProfileTemplateName.value = ''
+    showSaveStyleProfileTemplate.value = false
+    await loadStyleProfileTemplates()
+    MessagePlugin.success(t('knowledgeEditor.basic.styleProfile.templateSaved'))
+  } catch (error: any) {
+    console.error('Save style profile template failed:', error)
+    MessagePlugin.error(
+      error?.message || t('knowledgeEditor.basic.styleProfile.templateSaveFailed'),
+    )
+  } finally {
+    styleProfileTemplateSaving.value = false
+  }
+}
+
+const handleDeleteStyleProfileTemplate = () => {
+  const kbId = activeKbId.value
+  const template = selectedStyleProfileTemplate.value
+  if (!kbId || !template || template.builtin) return
+  const dialog = DialogPlugin.confirm({
+    header: t('knowledgeEditor.basic.styleProfile.deleteTemplate'),
+    body: t('knowledgeEditor.basic.styleProfile.templateDeleteConfirm', { name: template.name }),
+    confirmBtn: t('common.delete'),
+    cancelBtn: t('common.cancel'),
+    onConfirm: async () => {
+      dialog.destroy()
+      try {
+        const result: any = await deleteStyleProfileTemplate(kbId, template.id)
+        if (!result?.success) {
+          throw new Error(result?.message || t('knowledgeEditor.basic.styleProfile.templateDeleteFailed'))
+        }
+        styleProfileTemplateId.value = ''
+        await loadStyleProfileTemplates()
+        MessagePlugin.success(t('knowledgeEditor.basic.styleProfile.templateDeleted'))
+      } catch (error: any) {
+        console.error('Delete style profile template failed:', error)
+        MessagePlugin.error(
+          error?.message || t('knowledgeEditor.basic.styleProfile.templateDeleteFailed'),
+        )
+      }
+    },
+    onCancel: () => dialog.destroy(),
+  })
 }
 
 const handleAdoptProfileGist = () => {
@@ -2652,6 +2833,31 @@ watch(() => chatResources.allModels, (list) => {
     gap: 4px;
     justify-content: flex-end;
     margin-top: 4px;
+  }
+
+  .style-profile-template {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    margin-top: 8px;
+
+    :deep(.t-select) {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+  }
+
+  .style-profile-template-save {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+
+    :deep(.t-input) {
+      flex: 1;
+      min-width: 0;
+    }
   }
 }
 
