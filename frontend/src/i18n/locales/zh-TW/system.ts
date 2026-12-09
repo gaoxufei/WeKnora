@@ -325,6 +325,9 @@ export default {
         }
       },
       keyDescriptions: {
+        brand: {
+          app_name: '瀏覽器標題、登入頁標識與頁面文案使用的名稱。儲存後立即生效；留空回退到環境變數 WEKNORA_APP_NAME 或預設值 WeKnora。'
+        },
         model: {
           max_concurrency: '後台任務（文件入庫/富化）對單個模型的預設併發上限，按模型 ID 全副本共享。每次呼叫實時讀取，修改後立即生效、無需重啟。0 或負數表示關閉預設限制（各模型仍會尊重自身在模型管理裡設定的上限）。僅影響後台任務，不影響交互式對話。'
         },
@@ -356,7 +359,26 @@ export default {
           complex_password_enabled: '是否啟用複雜密碼。開啟後密碼必須包含大小寫字母、數字和特殊字符。修改後立即生效，只影響新註冊使用者或新密碼修改/重設操作。特殊字符包含：{specialChars}'
         }
       },
+      branding: {
+        logoTitle: '應用 logo',
+        customized: '已自訂',
+        logoDescription: '替換側邊欄左上角顯示的 logo。支援 PNG、JPEG、WebP、SVG，最大 2 MB。',
+        logoHint: '建議使用透明背景、高度不少於 64px 的圖片。',
+        upload: '上傳圖片',
+        replace: '更換圖片',
+        remove: '恢復預設',
+        removeConfirm: '刪除自訂 logo 並恢復內建 logo？',
+        uploadSuccess: 'logo 已更新',
+        uploadFailed: 'logo 上傳失敗',
+        removeSuccess: '已恢復內建 logo',
+        removeFailed: '刪除 logo 失敗',
+        tooLarge: '圖片超過 2 MB',
+        invalidType: '僅支援 PNG、JPEG、WebP 或 SVG'
+      },
       keyLabels: {
+        brand: {
+          app_name: '應用名稱'
+        },
         model: {
           max_concurrency: '模型預設併發上限'
         },
@@ -596,6 +618,10 @@ export default {
         }
       },
       sections: {
+        brand: {
+          title: '應用品牌',
+          description: '設定介面顯示的應用名稱。修改後立即生效。'
+        },
         other: {
           title: '其他設定',
           description: '當前部署中未歸入標準分組的設定項。'

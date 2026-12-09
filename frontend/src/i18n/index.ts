@@ -3,6 +3,7 @@ import { createI18n } from 'vue-i18n'
 import { isEmbedPage } from '../utils/authRefresh.ts'
 import { pluralRules } from './pluralizationRules.ts'
 import { BUILT_IN_DEFAULT, resolveDefaultLocale } from './resolveDefaultLocale.ts'
+import { getI18nAppName } from './appName.ts'
 
 export const SUPPORTED_MAIN_LOCALES = [
   'zh-CN',
@@ -88,12 +89,41 @@ function isEmbedSurface(): boolean {
 
 const savedLocale = resolveInitialLocale()
 
+/**
+ * Resolves a dotted message path. Mirrors vue-i18n's default resolver
+ * (`part in cur` covers array indexes) so message shapes behave the same.
+ */
+function resolveMessagePath(obj: unknown, path: string): unknown {
+  let cursor: unknown = obj
+  for (const part of path.split('.')) {
+    if (cursor === null || typeof cursor !== 'object') return undefined
+    if (!(part in (cursor as Record<string, unknown>))) return undefined
+    cursor = (cursor as Record<string, unknown>)[part]
+  }
+  return cursor
+}
+
+/**
+ * Substitutes the deployment display name for `{app}` while resolving a
+ * message, so components call t('key') without passing the parameter.
+ * The swap happens before interpolation: a bare `{app}` would otherwise
+ * be rendered as an empty string by vue-i18n.
+ */
+function appAwareMessageResolver(obj: unknown, path: string) {
+  const value = resolveMessagePath(obj, path)
+  if (typeof value === 'string' && value.includes('{app}')) {
+    return value.replace(/\{app\}/g, getI18nAppName())
+  }
+  return value as never
+}
+
 const i18n = createI18n({
   legacy: false,
   locale: savedLocale,
   fallbackLocale: BUILT_IN_DEFAULT,
   globalInjection: true,
   pluralRules,
+  messageResolver: appAwareMessageResolver,
   // Some translations intentionally embed `<strong>` markup (e.g. agent step summaries).
   // We render them via v-html with our own sanitization, so silence vue-i18n's HTML warning
   // to avoid flooding the console and slowing renders during history loads.

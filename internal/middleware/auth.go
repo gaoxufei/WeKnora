@@ -38,6 +38,11 @@ var noAuthAPI = map[string][]string{
 	"/api/v1/auth/register":   {"POST"},
 	"/api/v1/auth/login":      {"POST"},
 	"/api/v1/auth/auto-setup": {"POST"},
+	// Branding is needed by the login page and the first paint, both of
+	// which run before a JWT exists. They expose only the display name and
+	// the custom logo bytes.
+	"/api/v1/system/branding":      {"GET"},
+	"/api/v1/system/branding/logo": {"GET"},
 	// Share-link surfaces accept a plaintext invite token from anonymous
 	// callers (an invitee who hasn't registered yet). They are registered
 	// as public routes in RegisterAuthRoutes and rate-limited by IP, so the

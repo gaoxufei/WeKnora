@@ -96,7 +96,7 @@
     </div>
 
     <!-- Product wordmark - Top Left -->
-    <div class="brand-wordmark">{{ $t('common.productName') }}</div>
+    <div class="brand-wordmark">{{ brandStore.appName }}</div>
 
     <!-- Language Switch - Top Right -->
     <div class="header-links">
@@ -342,6 +342,7 @@ import {
   type InviteLookup,
 } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { useBrandStore } from '@/stores/brand'
 import { normalizeMainLocale, setI18nLanguage } from '@/i18n'
 import { useI18n } from 'vue-i18n'
 import { getApiBaseUrl } from '@/utils/api-base'
@@ -355,6 +356,7 @@ import screenshot4 from '@/assets/img/screenshot-4.svg'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const brandStore = useBrandStore()
 const { t, tm, locale } = useI18n()
 const { formatRole, roleIcon } = useRoleLabel()
 
@@ -526,7 +528,7 @@ const previousDocumentTitle = document.title
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
-  document.title = t('common.productName')
+  document.title = brandStore.appName
 })
 
 onBeforeUnmount(() => {
@@ -1182,15 +1184,72 @@ onMounted(async () => {
 
 .brand-wordmark {
   position: fixed;
-  top: 32px;
-  left: 50px;
+  top: 22px;
+  left: 52px;
   z-index: 100;
-  font-size: var(--app-text-2xl);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.96);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  background: linear-gradient(100deg,
+      #ffffff 0%,
+      #d1fae5 20%,
+      #ffffff 38%,
+      #6ee7b7 58%,
+      #ffffff 76%,
+      #a7f3d0 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 10px rgba(0, 0, 0, 0.25))
+    drop-shadow(0 0 18px rgba(110, 231, 183, 0.35));
+  animation: brand-wordmark-sheen 7s linear infinite;
   user-select: none;
+
+  // Slanted accent bar: reads as a deliberate mark rather than a stray rule.
+  &::before {
+    content: '';
+    position: absolute;
+    left: -18px;
+    top: 50%;
+    transform: translateY(-50%) skewX(-12deg);
+    width: 5px;
+    height: 1.02em;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ffffff 0%, #34d399 55%, rgba(52, 211, 153, 0) 100%);
+    box-shadow: 0 0 18px rgba(110, 231, 183, 0.7);
+  }
+
+  // Fading underline anchors the wordmark and adds motion without a box.
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -10px;
+    width: 64%;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #ffffff 0%, #6ee7b7 60%, rgba(110, 231, 183, 0) 100%);
+    opacity: 0.85;
+  }
+}
+
+@keyframes brand-wordmark-sheen {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 260% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-wordmark {
+    animation: none;
+  }
 }
 
 .header-links {
@@ -1636,9 +1695,9 @@ onMounted(async () => {
   }
 
   .brand-wordmark {
-    top: 26px;
-    left: 40px;
-    font-size: var(--app-text-xl);
+    top: 22px;
+    left: 42px;
+    font-size: 30px;
   }
 
   .header-links {
@@ -1702,9 +1761,9 @@ onMounted(async () => {
   }
 
   .brand-wordmark {
-    top: 22px;
+    top: 18px;
     left: 30px;
-    font-size: var(--app-text-lg);
+    font-size: 25px;
   }
 
   .header-links {
@@ -1754,9 +1813,9 @@ onMounted(async () => {
   }
 
   .brand-wordmark {
-    top: 16px;
+    top: 14px;
     left: 20px;
-    font-size: var(--app-text-base);
+    font-size: 21px;
   }
 
   .header-links {

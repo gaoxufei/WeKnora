@@ -232,6 +232,7 @@
             </div>
           </div>
         </div>
+        <BrandingLogoSetting v-if="activeSettingsSection === 'brand'" />
       </section>
       <div class="sr-only" role="status" aria-live="polite">{{ saveAnnouncement }}</div>
     </template>
@@ -251,12 +252,15 @@ import {
   type SystemSettingItem,
 } from '@/api/system'
 import UserManagement from './UserManagement.vue'
+import BrandingLogoSetting from './BrandingLogoSetting.vue'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
+import { useBrandStore } from '@/stores/brand'
 import { PASSWORD_SPECIAL_CHARS } from '@/utils/passwordPolicy'
 import { isSettingValueDirty, resolveCurrentSetting } from './systemSettingsEdit'
 import { STORAGE_QUOTA_KEYS, resolveStorageQuota, formatStorageQuota } from './storageQuota'
 
 const deploymentCapabilities = useDeploymentCapabilitiesStore()
+const brandStore = useBrandStore()
 
 const { t, tm, te, locale } = useI18n()
 const route = useRoute()
@@ -377,7 +381,7 @@ const savedKey = ref<string | null>(null)
 const saveAnnouncement = ref('')
 let savedKeyTimer: ReturnType<typeof setTimeout> | null = null
 
-type SettingsSection = 'users' | 'access' | 'tenant' | 'runtime' | 'security' | 'other'
+type SettingsSection = 'users' | 'access' | 'tenant' | 'runtime' | 'security' | 'brand' | 'other'
 
 // Product-oriented order, rather than the registry's alphabetical key order.
 // Unknown/out-of-band rows remain visible in a conditional "Other" tab so the
@@ -407,6 +411,7 @@ const SETTINGS_SECTION_KEYS: Record<Exclude<SettingsSection, 'other' | 'users'>,
     'model.max_concurrency',
   ],
   security: ['ssrf.whitelist', 'sandbox.docker_enabled'],
+  brand: ['brand.app_name'],
 }
 
 const activeSettingsSection = ref<SettingsSection>('access')
@@ -422,12 +427,13 @@ const sectionTabs = computed(() => {
     { key: 'tenant', icon: 'folder', label: t('system.globalSettings.sections.tenant.title') },
     { key: 'runtime', icon: 'server', label: t('system.globalSettings.sections.runtime.title') },
     { key: 'security', icon: 'secured', label: t('system.globalSettings.sections.security.title') },
+    { key: 'brand', icon: 'certificate', label: t('system.globalSettings.sections.brand.title') },
   ]
   if (hasUnknownSettings.value) tabs.push({ key: 'other', icon: 'ellipsis', label: t('system.globalSettings.sections.other.title') })
   return tabs
 })
 
-const PANEL_KEYS: readonly SettingsSection[] = ['access', 'users', 'tenant', 'runtime', 'security', 'other']
+const PANEL_KEYS: readonly SettingsSection[] = ['access', 'users', 'tenant', 'runtime', 'security', 'brand', 'other']
 
 function panelFromQuery(): SettingsSection | null {
   const raw = Array.isArray(route.query.panel) ? route.query.panel[0] : route.query.panel
@@ -870,6 +876,7 @@ async function resetSetting(item: SystemSettingItem) {
     markSettingSaved(item)
     MessagePlugin.success(t('system.globalSettings.reset.success'))
     await refreshSandboxDockerCapability(item.key)
+    if (item.key === 'brand.app_name') await brandStore.load(true)
   } catch (err: any) {
     const msg = err?.message || t('system.globalSettings.reset.failed')
     saveAnnouncement.value = msg
@@ -897,6 +904,7 @@ async function persistSetting(item: SystemSettingItem) {
     markSettingSaved(updated)
     MessagePlugin.success(t('system.globalSettings.messages.saveSuccess'))
     await refreshSandboxDockerCapability(item.key)
+    if (item.key === 'brand.app_name') await brandStore.load(true)
   } catch (err: any) {
     const msg = err?.message || t('system.globalSettings.messages.saveFailed')
     saveAnnouncement.value = msg

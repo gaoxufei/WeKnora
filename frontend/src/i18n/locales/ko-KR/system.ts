@@ -325,6 +325,9 @@ export default {
         }
       },
       keyDescriptions: {
+        brand: {
+          app_name: '브라우저 제목, 로그인 화면 표시, 페이지 문구에 사용하는 이름입니다. 저장 후 즉시 적용되며, 비워 두면 WEKNORA_APP_NAME 환경 변수 또는 기본값 WeKnora로 대체됩니다.'
+        },
         model: {
           max_concurrency: '백그라운드 작업(문서 색인/보강)이 단일 모델에 대해 갖는 기본 동시 호출 상한이며, 모델 ID 기준으로 모든 복제본이 공유합니다. 매 호출마다 실시간으로 읽고 재시작 없이 즉시 적용됩니다. 0 또는 음수는 기본 상한을 해제합니다(각 모델은 모델 관리에서 설정한 자체 상한을 계속 준수함). 백그라운드 작업에만 영향을 주며 대화형 채팅에는 영향을 주지 않습니다.'
         },
@@ -356,7 +359,26 @@ export default {
           complex_password_enabled: '복잡한 비밀번호를 사용할지 여부입니다. 활성화하면 비밀번호에 대문자, 소문자, 숫자 및 특수 문자가 포함되어야 합니다. 변경 사항은 즉시 적용되며, 새로 가입하는 사용자 또는 비밀번호를 새로 변경하거나 재설정하는 경우에만 적용됩니다. 특수 문자는 다음을 포함합니다: {specialChars}'
         }
       },
+      branding: {
+        logoTitle: '앱 로고',
+        customized: '사용자 지정',
+        logoDescription: '사이드바 왼쪽 위에 표시되는 로고를 교체합니다. PNG, JPEG, WebP, SVG를 지원하며 최대 2 MB입니다.',
+        logoHint: '높이 64px 이상의 투명 배경 이미지를 권장합니다.',
+        upload: '이미지 업로드',
+        replace: '이미지 변경',
+        remove: '기본값 복원',
+        removeConfirm: '사용자 지정 로고를 삭제하고 기본 로고로 복원할까요?',
+        uploadSuccess: '로고가 업데이트되었습니다',
+        uploadFailed: '로고 업로드에 실패했습니다',
+        removeSuccess: '기본 로고로 복원되었습니다',
+        removeFailed: '로고 삭제에 실패했습니다',
+        tooLarge: '이미지가 2 MB를 초과합니다',
+        invalidType: 'PNG, JPEG, WebP, SVG만 지원합니다'
+      },
       keyLabels: {
+        brand: {
+          app_name: '앱 이름'
+        },
         model: {
           max_concurrency: '모델 기본 동시 처리 상한'
         },
@@ -596,6 +618,10 @@ export default {
         }
       },
       sections: {
+        brand: {
+          title: '앱 브랜딩',
+          description: '화면에 표시할 앱 이름을 설정합니다. 저장 후 즉시 적용됩니다.'
+        },
         other: {
           title: '기타 설정',
           description: '표준 제품 그룹에 포함되지 않은 현재 배포의 설정입니다.'

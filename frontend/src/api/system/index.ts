@@ -61,6 +61,38 @@ export function getDeploymentCapabilities(): Promise<{ data: DeploymentCapabilit
   return get('/api/v1/system/capabilities')
 }
 
+export interface BrandingResponse {
+  code: number
+  msg: string
+  data: { app_name: string; has_logo?: boolean; logo_version?: string }
+}
+
+/**
+ * Public branding: reachable before authentication (login page, first paint).
+ * Resolves to the deployment's display name and logo metadata.
+ */
+export function getBranding(): Promise<BrandingResponse> {
+  return get('/api/v1/system/branding', { timeout: 4000 }) as unknown as Promise<BrandingResponse>
+}
+
+export interface BrandingLogoResponse {
+  code: number
+  msg: string
+  data: { has_logo: boolean; logo_version: string }
+}
+
+/** System-admin only. The backend accepts PNG/JPEG/WebP/SVG up to 2 MiB. */
+export function uploadBrandingLogo(file: File): Promise<BrandingLogoResponse> {
+  const form = new FormData()
+  form.append('file', file)
+  return postUpload('/api/v1/system/admin/branding/logo', form) as unknown as Promise<BrandingLogoResponse>
+}
+
+/** System-admin only. Removes the custom logo so the built-in one returns. */
+export function deleteBrandingLogo(): Promise<{ code: number; msg: string }> {
+  return del('/api/v1/system/admin/branding/logo') as unknown as Promise<{ code: number; msg: string }>
+}
+
 export interface PlaceholderDefinition {
   name: string
   label: string

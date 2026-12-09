@@ -129,6 +129,10 @@ export default {
         tier3: 'To put an item back under environment-variable control, click the "Reset" button on its row.'
       },
       sections: {
+        brand: {
+          title: 'Branding',
+          description: 'Sets the application name shown across the UI. Changes apply immediately.'
+        },
         access: {
           title: 'Registration & access',
           description: 'Manage registration, password requirements, and workspace-creation rules.'
@@ -358,7 +362,26 @@ export default {
           wiki: 'Content generation, index finalize'
         }
       },
+      branding: {
+        logoTitle: 'Application logo',
+        customized: 'Customized',
+        logoDescription: 'Replaces the logo shown at the top-left of the sidebar. Supports PNG, JPEG, WebP and SVG up to 2 MB.',
+        logoHint: 'Use a transparent image at least 64px tall.',
+        upload: 'Upload image',
+        replace: 'Replace image',
+        remove: 'Restore default',
+        removeConfirm: 'Delete the custom logo and restore the built-in one?',
+        uploadSuccess: 'Logo updated',
+        uploadFailed: 'Failed to upload the logo',
+        removeSuccess: 'Built-in logo restored',
+        removeFailed: 'Failed to remove the logo',
+        tooLarge: 'Image exceeds 2 MB',
+        invalidType: 'Only PNG, JPEG, WebP or SVG is supported'
+      },
       keyLabels: {
+        brand: {
+          app_name: 'Application name'
+        },
         auth: {
           registration_mode: 'Registration mode',
           default_tenant_mode: 'Default workspace provisioning',
@@ -391,6 +414,9 @@ export default {
         }
       },
       keyDescriptions: {
+        brand: {
+          app_name: 'Name used in the browser title, login wordmark, and in-app copy. Applies immediately after saving; leave empty to fall back to WEKNORA_APP_NAME or WeKnora.'
+        },
         auth: {
           registration_mode: 'Registration mode. Open registration allows anyone to create an account; invitation registration requires a valid invitation link; disabled registration prevents account creation while existing accounts can still accept invitations. Changes take effect immediately.',
           default_tenant_mode: 'Workspace provisioning after public registration. create_personal creates an Owner workspace; tenantless creates only the account until the user accepts an invitation or creates a workspace. Applies to new users only.',

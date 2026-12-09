@@ -324,6 +324,19 @@ var registry = map[string]settingSpec{
 			"每次调用实时读取，修改后立即生效、无需重启。0 或负数表示关闭默认限制" +
 			"（各模型仍会尊重自身在模型管理里配置的上限）。仅影响后台任务，不影响交互式对话。",
 	},
+	// brand.app_name is the deployment's display name. The frontend reads
+	// it from the public /system/branding endpoint at startup and uses it
+	// for document.title, the login wordmark, and {app} placeholders in
+	// i18n copy. Empty values are rejected by the resolver so a cleared
+	// input can never blank the UI; change it and reload the page.
+	"brand.app_name": {
+		Type:     "string",
+		EnvName:  "WEKNORA_APP_NAME",
+		Default:  "WeKnora",
+		Category: "brand",
+		Description: "界面显示的应用名称，用于浏览器标题、登录页标识和页面文案。" +
+			"修改后刷新页面生效。留空回退到环境变量 WEKNORA_APP_NAME 或默认值 WeKnora。",
+	},
 }
 
 // systemSettingService wires the repository, audit log, and (P2)

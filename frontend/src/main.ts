@@ -20,6 +20,7 @@ import { initFont } from "@/composables/useFont";
 import { installTDesignIconOfflineGuard } from "@/utils/tdesign-icon-offline";
 import { installAutofillGuard } from "@/utils/disable-autofill";
 import { useAuthStore } from "@/stores/auth";
+import { useBrandStore } from "@/stores/brand";
 
 // 必须在 Vue 组件挂载之前执行，避免 tdesign-icons 运行时请求 tdesign.gtimg.com
 installTDesignIconOfflineGuard();
@@ -44,6 +45,10 @@ async function bootstrap() {
   } catch (err) {
     console.error("[WeKnora] Failed to load initial locale bundle:", err);
   }
+
+  // Deployment display name: public endpoint, so this also works on the
+  // login page before any session exists. Sets document.title on success.
+  await useBrandStore().load();
 
   // Capabilities (can_create_tenant, auto_accept_invitation) are not cached
   // in localStorage — reconcile once before first paint when a session exists.

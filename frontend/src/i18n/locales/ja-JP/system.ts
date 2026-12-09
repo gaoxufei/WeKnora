@@ -129,6 +129,10 @@ export default {
         tier3: '項目を環境変数の管理下に戻すには、その行の「リセット」ボタンをクリックしてください。'
       },
       sections: {
+        brand: {
+          title: 'アプリのブランド',
+          description: '画面に表示するアプリ名を設定します。保存後すぐに反映されます。'
+        },
         access: {
           title: '登録とアクセス',
           description: '登録方法、パスワード要件、ワークスペース作成のルールを管理します。'
@@ -358,7 +362,26 @@ export default {
           wiki: 'コンテンツ生成、インデックスの最終処理'
         }
       },
+      branding: {
+        logoTitle: 'アプリのロゴ',
+        customized: 'カスタム',
+        logoDescription: 'サイドバー左上のロゴを差し替えます。PNG、JPEG、WebP、SVG に対応し、最大 2 MB です。',
+        logoHint: '高さ 64px 以上の透過画像を推奨します。',
+        upload: '画像をアップロード',
+        replace: '画像を変更',
+        remove: '既定に戻す',
+        removeConfirm: 'カスタムロゴを削除して組み込みロゴに戻しますか？',
+        uploadSuccess: 'ロゴを更新しました',
+        uploadFailed: 'ロゴのアップロードに失敗しました',
+        removeSuccess: '組み込みロゴに戻しました',
+        removeFailed: 'ロゴの削除に失敗しました',
+        tooLarge: '画像が 2 MB を超えています',
+        invalidType: 'PNG、JPEG、WebP、SVG のみ対応しています'
+      },
       keyLabels: {
+        brand: {
+          app_name: 'アプリ名'
+        },
         auth: {
           registration_mode: '登録モード',
           default_tenant_mode: 'デフォルトのワークスペース作成方式',
@@ -391,6 +414,9 @@ export default {
         }
       },
       keyDescriptions: {
+        brand: {
+          app_name: 'ブラウザのタイトル、ログイン画面の表示、画面内の文言に使う名前です。保存後すぐに反映されます。空欄の場合は環境変数 WEKNORA_APP_NAME または既定値 WeKnora に戻ります。'
+        },
         auth: {
           registration_mode: '登録モード。公開登録では誰でもアカウントを作成できます。招待登録には有効な招待リンクが必要です。登録禁止でも既存アカウントは招待を承諾できます。保存後すぐに反映されます。',
           default_tenant_mode: '公開登録後のワークスペース作成方式です。create_personalはオーナー権限のワークスペースを作成し、tenantlessはアカウントのみを作成して、ユーザが招待を承諾するかワークスペースを作成するまで待ちます。新規ユーザにのみ適用されます。',
