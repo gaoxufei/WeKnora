@@ -114,6 +114,7 @@ func (r *knowledgeRepository) ListKnowledgeProfileRows(
 		Where("tenant_id = ? AND knowledge_base_id = ?", tenantID, kbID).
 		Where("parse_status IN ?", []string{types.ParseStatusCompleted, types.ParseStatusFinalizing}).
 		Where("enable_status = ?", "enabled").
+		Where("(channel IS NULL OR channel <> ?)", types.ChannelStyleProfile).
 		Order("created_at ASC").
 		Scan(&rows).Error
 	if err != nil {

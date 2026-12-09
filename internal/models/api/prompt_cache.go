@@ -208,6 +208,9 @@ func AttachSessionAffinityHeaders(req *http.Request, sessionID string) {
 	req.Header.Set("session_id", sessionID)
 	req.Header.Set("x-client-request-id", sessionID)
 	req.Header.Set("x-session-affinity", sessionID)
+	// Some OpenAI-compatible gateways (opencode zen) route non-streaming
+	// calls only when this header is present; streaming calls are exempt.
+	req.Header.Set("x-opencode-session", sessionID)
 }
 
 // WithSessionCacheKey returns opts with PromptCacheKey filled from the

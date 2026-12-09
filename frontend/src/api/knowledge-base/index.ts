@@ -450,6 +450,22 @@ export function generateKnowledgeBaseProfile(id: string) {
   return post(`/api/v1/knowledge-bases/${id}/profile/generate`, {});
 }
 
+export interface StyleProfileResult {
+  knowledge_id: string;
+  title: string;
+  content: string;
+  model_id: string;
+  document_count: number;
+  documents: string[];
+  created: boolean;
+}
+
+/** Induces a style manual from the knowledge base's own documents and writes it back. */
+export function generateKnowledgeBaseStyleProfile(id: string) {
+  // One induction can take a minute; the global 30s JSON budget would abort it.
+  return post(`/api/v1/knowledge-bases/${id}/style-profile/generate`, {}, { timeout: 300000 });
+}
+
 export function rebuildKBIndex(kbId: string) {
   return post(`/api/v1/knowledge-bases/${kbId}/rebuild-index`, {});
 }

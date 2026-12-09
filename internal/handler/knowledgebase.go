@@ -32,14 +32,15 @@ import (
 
 // KnowledgeBaseHandler defines the HTTP handler for knowledge base operations
 type KnowledgeBaseHandler struct {
-	cfg                *config.Config
-	service            interfaces.KnowledgeBaseService
-	profileService     interfaces.KnowledgeBaseProfileService
-	knowledgeService   interfaces.KnowledgeService
-	kbShareService     interfaces.KBShareService
-	agentShareService  interfaces.AgentShareService
-	asynqClient        interfaces.TaskEnqueuer
-	vectorStoreService interfaces.VectorStoreService // enriches KB responses with bound store display
+	cfg                 *config.Config
+	service             interfaces.KnowledgeBaseService
+	profileService      interfaces.KnowledgeBaseProfileService
+	styleProfileService interfaces.KnowledgeBaseStyleProfileService
+	knowledgeService    interfaces.KnowledgeService
+	kbShareService      interfaces.KBShareService
+	agentShareService   interfaces.AgentShareService
+	asynqClient         interfaces.TaskEnqueuer
+	vectorStoreService  interfaces.VectorStoreService // enriches KB responses with bound store display
 	// userService 仅在 list 类接口里用于批量回填 creator_name；
 	// 真正的鉴权由 RBAC 中间件 + Lookup 完成，这里不参与决策。
 	userService interfaces.UserService
@@ -63,19 +64,21 @@ func NewKnowledgeBaseHandler(
 	fileService interfaces.FileService,
 	storageResolver interfaces.StorageBackendResolver,
 	profileService interfaces.KnowledgeBaseProfileService,
+	styleProfileService interfaces.KnowledgeBaseStyleProfileService,
 ) *KnowledgeBaseHandler {
 	return &KnowledgeBaseHandler{
-		cfg:                cfg,
-		profileService:     profileService,
-		service:            service,
-		knowledgeService:   knowledgeService,
-		kbShareService:     kbShareService,
-		agentShareService:  agentShareService,
-		asynqClient:        asynqClient,
-		vectorStoreService: vectorStoreService,
-		userService:        userService,
-		fileService:        fileService,
-		storageResolver:    storageResolver,
+		cfg:                 cfg,
+		profileService:      profileService,
+		styleProfileService: styleProfileService,
+		service:             service,
+		knowledgeService:    knowledgeService,
+		kbShareService:      kbShareService,
+		agentShareService:   agentShareService,
+		asynqClient:         asynqClient,
+		vectorStoreService:  vectorStoreService,
+		userService:         userService,
+		fileService:         fileService,
+		storageResolver:     storageResolver,
 	}
 }
 
@@ -1388,6 +1391,59 @@ func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseProfile(c *gin.Context) {
 // user triggers from the settings dialog: one aggregation plus one small
 // model call.
 const knowledgeBaseProfileRequestTimeout = 2 * time.Minute
+
+// GenerateKnowledgeBaseStyleProfile godoc
+// @Summary      生成知识库风格手册
+// @Description  抽样库内历史发文，调用对话模型归纳写作画像，并以「风格手册（自动归纳）」文档写回本库
+// @Tags         知识库
+// @Produce      json
+// @Param        id   path      string  true  "知识库ID"  extensions(x-agent=knowledge_base_id)
+// @Success      200  {object}  handler.DataResponse{data=types.StyleProfileResult}  "生成结果"
+// @Failure      400  {object}  errors.AppError  "无可用文档或未配置模型"
+// @Failure      403  {object}  errors.AppError  "无权限"
+// @Failure      404  {object}  errors.AppError  "知识库不存在"
+// @Security     Bearer
+// @Security     ApiKeyAuth
+// @x-agent      {"id":"knowledge_base.generate_style_profile","risk":"write","target":"knowledge_base.get","label":"name"}
+// @x-agent-hint "Samples up to eight parsed documents and writes an auto-generated style manual back into the knowledge base."
+// @Router       /knowledge-bases/{id}/style-profile/generate [post]
+func (h *KnowledgeBaseHandler) GenerateKnowledgeBaseStyleProfile(c *gin.Context) {
+	kb, id, effectiveTenantID, permission, err := h.validateAndGetKnowledgeBase(c)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if permission != types.OrgRoleAdmin && permission != types.OrgRoleEditor {
+		_ = c.Error(apperrors.NewForbiddenError("No permission to update knowledge base"))
+		return
+	}
+	if h.styleProfileService == nil {
+		_ = c.Error(apperrors.NewInternalServerError("style profile service unavailable"))
+		return
+	}
+	ctx := types.WithExecutionTenant(c.Request.Context(), effectiveTenantID)
+	genCtx, cancel := context.WithTimeout(ctx, knowledgeBaseStyleProfileRequestTimeout)
+	defer cancel()
+	result, err := h.styleProfileService.GenerateStyleProfile(genCtx, kb)
+	if err != nil {
+		logger.ErrorWithFields(ctx, err, map[string]interface{}{"knowledge_base_id": id})
+		switch {
+		case stderrors.Is(err, types.ErrStyleProfileUnsupported),
+			stderrors.Is(err, types.ErrStyleProfileNoMaterial),
+			stderrors.Is(err, types.ErrStyleProfileModelNotConfigured),
+			stderrors.Is(err, types.ErrStyleProfileEmptyOutput):
+			_ = c.Error(apperrors.NewBadRequestError(err.Error()))
+		default:
+			_ = c.Error(apperrors.NewInternalServerError(err.Error()))
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": result})
+}
+
+// knowledgeBaseStyleProfileRequestTimeout bounds one induction: sampling plus
+// one long Markdown completion, then async indexing of the generated document.
+const knowledgeBaseStyleProfileRequestTimeout = 5 * time.Minute
 
 // DeleteKnowledgeBase godoc
 // @Summary      删除知识库

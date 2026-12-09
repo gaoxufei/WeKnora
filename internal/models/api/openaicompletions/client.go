@@ -53,11 +53,11 @@ func (c *Client) send(
 	if err != nil {
 		return nil, nil, err
 	}
-	if c.cfg.Settings.PromptCacheKey {
-		key := c.cfg.SessionID
-		if opts != nil && opts.PromptCacheKey != "" {
-			key = opts.PromptCacheKey
-		}
+	key := c.cfg.SessionID
+	if opts != nil && opts.PromptCacheKey != "" {
+		key = opts.PromptCacheKey
+	}
+	if c.cfg.Settings.PromptCacheKey || key != "" {
 		api.AttachSessionAffinityHeaders(req, api.ClampPromptCacheKey(key))
 	}
 	api.LogRequest(ctx, url, c.cfg.Endpoint.Model, data, stream)

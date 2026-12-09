@@ -303,6 +303,7 @@ func BuildContainer(container *dig.Container) *dig.Container {
 	must(container.Provide(service.NewKnowledgePostProcessService, dig.Name("knowledgePostProcess")))
 	must(container.Provide(service.NewKnowledgeAutoTagService, dig.Name("knowledgeAutoTag")))
 	must(container.Provide(service.NewKnowledgeBaseProfileService))
+	must(container.Provide(service.NewKnowledgeBaseStyleProfileService))
 	must(container.Provide(func(s *service.KnowledgeBaseProfileService) interfaces.KnowledgeBaseProfileService {
 		return s
 	}))

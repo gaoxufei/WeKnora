@@ -22,6 +22,7 @@ conversation:
   rewrite_prompt_id: "default_rewrite"  # from prompt_templates/rewrite.yaml (content + user fields)
   generate_summary_prompt_id: "default_summary"  # from prompt_templates/generate_summary.yaml
   generate_kb_description_prompt_id: "default_kb_description"  # from prompt_templates/generate_kb_description.yaml
+  generate_kb_style_profile_prompt_id: "default_kb_style_profile"  # from prompt_templates/generate_kb_style_profile.yaml
   generate_session_title_prompt_id: "default_session_title"  # from prompt_templates/generate_session_title.yaml
   summary:
     # Document profiles need the head of the document, not the whole body:

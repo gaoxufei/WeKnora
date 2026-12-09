@@ -184,6 +184,8 @@ type ConversationConfig struct {
 
 	// GenerateKBDescriptionPromptID selects the knowledge-base description template.
 	GenerateKBDescriptionPromptID string `yaml:"generate_kb_description_prompt_id" json:"generate_kb_description_prompt_id"` //nolint:lll // one-line struct tag
+	// GenerateKBStyleProfilePromptID selects the style-profile induction template.
+	GenerateKBStyleProfilePromptID string `yaml:"generate_kb_style_profile_prompt_id" json:"generate_kb_style_profile_prompt_id"` //nolint:lll // one-line struct tag
 
 	// Resolved prompt text fields (populated by backfill, not from YAML)
 	FallbackPrompt             string `yaml:"-" json:"fallback_prompt"`
@@ -197,6 +199,8 @@ type ConversationConfig struct {
 
 	// GenerateKBDescriptionPrompt is the resolved knowledge-base description template text.
 	GenerateKBDescriptionPrompt string `yaml:"-" json:"generate_kb_description_prompt"`
+	// GenerateKBStyleProfilePrompt is the resolved style-profile template text.
+	GenerateKBStyleProfilePrompt string `yaml:"-" json:"generate_kb_style_profile_prompt"`
 
 	// IntentSystemPrompts maps intent values (e.g. "greeting", "chitchat") to
 	// system prompt text. Populated by backfill from IntentPrompts templates.
@@ -438,10 +442,12 @@ type PromptTemplatesConfig struct {
 	GenerateSummary      []PromptTemplate `yaml:"generate_summary"       json:"generate_summary,omitempty"`
 	// GenerateKBDescription writes the knowledge-base gist from the document profile aggregate.
 	GenerateKBDescription []PromptTemplate `yaml:"generate_kb_description" json:"generate_kb_description,omitempty"` //nolint:lll // one-line struct tag
-	KeywordsExtraction    []PromptTemplate `yaml:"keywords_extraction"    json:"keywords_extraction,omitempty"`
-	AgentSystemPrompt     []PromptTemplate `yaml:"agent_system_prompt"    json:"agent_system_prompt,omitempty"`
-	GraphExtraction       []PromptTemplate `yaml:"graph_extraction"       json:"graph_extraction,omitempty"`
-	GenerateQuestions     []PromptTemplate `yaml:"generate_questions"     json:"generate_questions,omitempty"`
+	// GenerateKBStyleProfile writes the reusable style manual from document excerpts.
+	GenerateKBStyleProfile []PromptTemplate `yaml:"generate_kb_style_profile" json:"generate_kb_style_profile,omitempty"` //nolint:lll // one-line struct tag
+	KeywordsExtraction     []PromptTemplate `yaml:"keywords_extraction"    json:"keywords_extraction,omitempty"`
+	AgentSystemPrompt      []PromptTemplate `yaml:"agent_system_prompt"    json:"agent_system_prompt,omitempty"`
+	GraphExtraction        []PromptTemplate `yaml:"graph_extraction"       json:"graph_extraction,omitempty"`
+	GenerateQuestions      []PromptTemplate `yaml:"generate_questions"     json:"generate_questions,omitempty"`
 	// IntentPrompts holds per-intent system prompt overrides (template ID = intent value).
 	IntentPrompts []PromptTemplate `yaml:"intent_prompts" json:"intent_prompts,omitempty"`
 }
@@ -1101,6 +1107,13 @@ func backfillConversationDefaults(cfg *Config) {
 			fmt.Printf("Warning: generate_kb_description_prompt_id %q not found\n", conv.GenerateKBDescriptionPromptID)
 		}
 	}
+	if conv.GenerateKBStyleProfilePromptID != "" {
+		if t := FindTemplateByID(pt, conv.GenerateKBStyleProfilePromptID); t != nil {
+			conv.GenerateKBStyleProfilePrompt = t.Content
+		} else {
+			fmt.Printf("Warning: generate_kb_style_profile_prompt_id %q not found\n", conv.GenerateKBStyleProfilePromptID)
+		}
+	}
 	if conv.ExtractEntitiesPromptID != "" {
 		if t := FindTemplateByID(pt, conv.ExtractEntitiesPromptID); t != nil {
 			conv.ExtractEntitiesPrompt = t.Content
@@ -1166,6 +1179,7 @@ func FindTemplateByID(pt *PromptTemplatesConfig, id string) *PromptTemplate {
 		pt.GenerateSessionTitle,
 		pt.GenerateSummary,
 		pt.GenerateKBDescription,
+		pt.GenerateKBStyleProfile,
 		pt.KeywordsExtraction,
 		pt.AgentSystemPrompt,
 		pt.GraphExtraction,
@@ -1211,18 +1225,19 @@ func loadPromptTemplates(configDir string) (*PromptTemplatesConfig, error) {
 
 	// 定义模板文件映射
 	templateFiles := map[string]*[]PromptTemplate{
-		"system_prompt.yaml":           &config.SystemPrompt,
-		"context_template.yaml":        &config.ContextTemplate,
-		"rewrite.yaml":                 &config.Rewrite,
-		"fallback.yaml":                &config.Fallback,
-		"generate_session_title.yaml":  &config.GenerateSessionTitle,
-		"generate_summary.yaml":        &config.GenerateSummary,
-		"generate_kb_description.yaml": &config.GenerateKBDescription,
-		"keywords_extraction.yaml":     &config.KeywordsExtraction,
-		"agent_system_prompt.yaml":     &config.AgentSystemPrompt,
-		"graph_extraction.yaml":        &config.GraphExtraction,
-		"generate_questions.yaml":      &config.GenerateQuestions,
-		"intent_prompts.yaml":          &config.IntentPrompts,
+		"system_prompt.yaml":             &config.SystemPrompt,
+		"context_template.yaml":          &config.ContextTemplate,
+		"rewrite.yaml":                   &config.Rewrite,
+		"fallback.yaml":                  &config.Fallback,
+		"generate_session_title.yaml":    &config.GenerateSessionTitle,
+		"generate_summary.yaml":          &config.GenerateSummary,
+		"generate_kb_description.yaml":   &config.GenerateKBDescription,
+		"generate_kb_style_profile.yaml": &config.GenerateKBStyleProfile,
+		"keywords_extraction.yaml":       &config.KeywordsExtraction,
+		"agent_system_prompt.yaml":       &config.AgentSystemPrompt,
+		"graph_extraction.yaml":          &config.GraphExtraction,
+		"generate_questions.yaml":        &config.GenerateQuestions,
+		"intent_prompts.yaml":            &config.IntentPrompts,
 	}
 
 	// 加载每个模板文件

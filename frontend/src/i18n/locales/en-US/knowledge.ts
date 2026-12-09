@@ -970,6 +970,17 @@ export default {
         adopted: 'Copied into the description; save to apply',
         failed: 'Last generation failed: {error}',
         generatedAt: 'Generated {time} · based on {count} documents'
+      },
+      styleProfile: {
+        title: 'Style manual (auto-induced)',
+        hint: 'Samples parsed documents, induces sentence patterns, structure, forms of address, preferred and avoided wording, then writes a Markdown manual back as a document.',
+        empty: 'Click below to generate; an existing manual is updated in place',
+        resultMeta: 'Generated "{title}" · based on {count} documents',
+        generate: 'Generate style manual',
+        regenerate: 'Regenerate',
+        generated: 'Style manual generated',
+        generateFailed: 'Failed to generate the style manual',
+        tip: 'The manual is a normal document and participates in retrieval; regenerating updates the same document.'
       }
     },
     wiki: {

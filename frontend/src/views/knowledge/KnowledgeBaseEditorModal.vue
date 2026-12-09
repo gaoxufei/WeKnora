@@ -247,6 +247,46 @@
               <p class="form-tip">{{ $t('knowledgeEditor.basic.profile.hint') }}</p>
             </div>
 
+            <!-- 风格手册：从库内历史发文归纳，写回为知识文档 -->
+            <div v-if="editorMode === 'edit' && !isFAQ" class="form-item">
+              <label class="form-label">{{ $t('knowledgeEditor.basic.styleProfile.title') }}</label>
+              <div class="kb-profile-card">
+                <p class="kb-profile-hint">{{ $t('knowledgeEditor.basic.styleProfile.hint') }}</p>
+                <div class="kb-profile-footer">
+                  <span class="kb-profile-meta">
+                    {{ styleProfileResult
+                      ? $t('knowledgeEditor.basic.styleProfile.resultMeta', {
+                          count: styleProfileResult.document_count,
+                          title: styleProfileResult.title,
+                        })
+                      : $t('knowledgeEditor.basic.styleProfile.empty') }}
+                  </span>
+                  <div class="kb-profile-actions">
+                    <t-button
+                      size="small"
+                      theme="primary"
+                      variant="outline"
+                      :loading="generatingStyleProfile"
+                      @click="handleGenerateStyleProfile"
+                    >
+                      <template #icon><t-icon name="ai-edit-1" /></template>
+                      {{ styleProfileResult
+                        ? $t('knowledgeEditor.basic.styleProfile.regenerate')
+                        : $t('knowledgeEditor.basic.styleProfile.generate') }}
+                    </t-button>
+                  </div>
+                </div>
+              </div>
+              <t-textarea
+                v-if="styleProfileResult"
+                :value="styleProfileResult.content"
+                readonly
+                :autosize="{ minRows: 6, maxRows: 14 }"
+                class="style-profile-preview"
+              />
+              <p class="form-tip">{{ $t('knowledgeEditor.basic.styleProfile.tip') }}</p>
+            </div>
+
             <!-- Wiki 合成模型移至模型配置页 -->
           </div>
         </div>
@@ -629,6 +669,8 @@ import {
   updateKnowledgeBase,
   rebuildKBIndex,
   generateKnowledgeBaseProfile,
+  generateKnowledgeBaseStyleProfile,
+  type StyleProfileResult,
   mergeImageActions,
   fetchImageAttrSchema,
   FALLBACK_IMAGE_ATTR_SCHEMA,
@@ -753,6 +795,8 @@ const hasFiles = ref(false)
 // formData because it is never submitted: the backend owns it.
 const generatedProfile = ref<KnowledgeBaseProfile | null>(null)
 const generatingProfile = ref(false)
+const generatingStyleProfile = ref(false)
+const styleProfileResult = ref<StyleProfileResult | null>(null)
 const generatedProfileHasText = computed(() => {
   const p = generatedProfile.value
   return !!(p && (p.gist || p.topics?.length || p.typical_questions?.length))
@@ -1114,6 +1158,7 @@ const loadKBData = async (
     const kb = kbInfo.data
     hasFiles.value = (filesResult as any)?.total > 0
     generatedProfile.value = (kb as any).generated_profile || null
+    styleProfileResult.value = null
     kbCreatorId.value = (kb as any).creator_id || ''
     kbTenantId.value = Number((kb as any).tenant_id || 0)
 
@@ -1471,6 +1516,27 @@ const handleGenerateProfile = async () => {
     MessagePlugin.error(error?.message || t('knowledgeEditor.basic.profile.generateFailed'))
   } finally {
     generatingProfile.value = false
+  }
+}
+
+// Induce a writing profile from the knowledge base's own documents; the
+// backend writes it back as a generated document and returns the Markdown.
+const handleGenerateStyleProfile = async () => {
+  const kbId = activeKbId.value
+  if (!kbId || generatingStyleProfile.value) return
+  generatingStyleProfile.value = true
+  try {
+    const result: any = await generateKnowledgeBaseStyleProfile(kbId)
+    if (!result?.success) {
+      throw new Error(result?.message || t('knowledgeEditor.basic.styleProfile.generateFailed'))
+    }
+    styleProfileResult.value = result.data || null
+    MessagePlugin.success(t('knowledgeEditor.basic.styleProfile.generated'))
+  } catch (error: any) {
+    console.error('Generate knowledge base style profile failed:', error)
+    MessagePlugin.error(error?.message || t('knowledgeEditor.basic.styleProfile.generateFailed'))
+  } finally {
+    generatingStyleProfile.value = false
   }
 }
 
@@ -2499,6 +2565,13 @@ watch(() => chatResources.allModels, (list) => {
     padding: 12px 14px;
     border-style: dashed;
     background: var(--td-bg-color-secondarycontainer);
+  }
+
+  .kb-profile-hint {
+    margin: 0 0 8px;
+    font-size: var(--app-text-md);
+    line-height: 1.6;
+    color: var(--td-text-color-secondary);
   }
 
   .kb-profile-gist {

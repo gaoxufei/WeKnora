@@ -840,6 +840,17 @@ export default {
         adopted: '已填入知识库描述，保存后生效',
         failed: '上次生成失败：{error}',
         generatedAt: '生成于 {time} · 基于 {count} 篇文档'
+      },
+      styleProfile: {
+        title: '风格手册（自动归纳）',
+        hint: '抽样库内已解析文档，归纳句式、结构、称谓、常用与忌用词，生成 Markdown 手册并作为文档写回本库。',
+        empty: '点击下方按钮生成；已有手册时会更新同一篇',
+        resultMeta: '已生成《{title}》 · 基于 {count} 篇文档',
+        generate: '生成风格手册',
+        regenerate: '重新生成',
+        generated: '风格手册已生成',
+        generateFailed: '风格手册生成失败',
+        tip: '生成的手册会作为普通文档参与检索；再次生成会更新同一篇文档。'
       }
     },
     errors: {
