@@ -1,0 +1,39 @@
+# Office-equipped sandbox image.
+#
+# Layered on the standard WeKnora sandbox image instead of editing
+# Dockerfile.sandbox: the base image already satisfies the Docker backend
+# contract (root, Bash, GNU find, timeout, git checkpoints, /workspace), and
+# keeping Office tooling in its own layer lets the plain sandbox stay untouched.
+#
+# Build the base image first:
+#   docker build -f docker/Dockerfile.sandbox --target sandbox \
+#     -t wechatopenai/weknora-sandbox:latest .
+# Then build this image:
+#   docker build -f docker/Dockerfile.sandbox-office \
+#     -t wechatopenai/weknora-sandbox-office:latest .
+
+ARG BASE_IMAGE=wechatopenai/weknora-sandbox:latest
+FROM ${BASE_IMAGE}
+
+USER root
+
+# LibreOffice headless handles legacy formats (.doc/.xls/.ppt), PDF export and
+# Excel formula recalculation. CJK and Liberation fonts keep Chinese text and
+# Latin layout from falling back to missing glyphs on conversion.
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libreoffice-writer \
+        libreoffice-calc \
+        libreoffice-impress \
+        fonts-noto-cjk \
+        fonts-liberation \
+    && fc-cache -f \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/*
+
+# Pinned OOXML libraries for direct .docx / .xlsx / .pptx read and write.
+RUN python -m pip install --no-cache-dir \
+        python-docx==1.2.0 \
+        openpyxl==3.1.5 \
+        python-pptx==1.0.2 \
+    && python -c "import docx, openpyxl, pptx" \
+    && soffice --headless --version
